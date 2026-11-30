@@ -1,0 +1,15 @@
+.DS_Store
+macos/build/
+.env
+.env.*
+storage.json
+alarms.json
+canvas-cookies.json
+*.pem
+*.key
+*.p12
+*.mobileprovision
+*.xpi
+*.zip
+.vscode/
+.idea/

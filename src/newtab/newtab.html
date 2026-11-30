@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Morning Brief</title>
+  <link rel="stylesheet" href="../ui/base.css" />
+  <link rel="stylesheet" href="newtab.css" />
+</head>
+<body>
+  <main>
+    <nav class="topbar">
+      <div class="crumb">
+        <span class="muted">Morning Brief /</span>
+        <span id="crumb-title">The Daily Brief</span>
+      </div>
+      <div class="top-actions">
+        <span id="history-nav" class="history-nav">
+          <button class="ghost" id="today-brief" title="Jump to Today" aria-label="Jump to Today" hidden>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="11" rx="2" />
+              <path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12" />
+              <circle cx="8" cy="10.2" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+          <button class="ghost" id="prev-brief" title="Previous day">‹</button>
+          <select id="date-picker" class="date-picker" title="Choose day"></select>
+          <button class="ghost" id="next-brief" title="Next day">›</button>
+        </span>
+        <button class="ghost" id="rebuild" title="Sync and regenerate brief">↻ Rebuild</button>
+        <a class="btn ghost" href="../debug/debug.html">Inspector</a>
+        <a class="btn ghost" id="open-options" href="#">Settings</a>
+      </div>
+    </nav>
+
+    <div id="banner" hidden></div>
+    <div id="ai-warn" class="warn-banner" hidden></div>
+
+    <div class="name-mark" id="name-mark">Morning Brief</div>
+
+    <header class="masthead">
+      <div class="rail rail-left" id="rail-date"></div>
+      <figure class="hero-art" id="hero-art" title="Click to cycle painting">
+        <img id="hero-img" alt="" />
+        <div class="hero-overlay">
+          <div class="hero-the">The</div>
+          <h1 class="hero-day" id="hero-title">Morning Brief</h1>
+        </div>
+      </figure>
+      <div class="rail rail-right" id="rail-time"></div>
+    </header>
+
+    <div class="hero-meta">
+      <p class="shape-lead" id="shape">Preparing your brief…</p>
+      <p class="art-credit" id="art-credit">Sunlit Meadow, Morning Brief Collection.<br />oil on canvas</p>
+    </div>
+
+    <section id="empty-state" class="card" hidden>
+      <h2>Welcome to Morning Brief</h2>
+      <p class="muted" id="empty-msg">Click Rebuild to sync your accounts and generate today's brief.</p>
+      <div class="row">
+        <button class="primary" id="empty-rebuild">Generate brief</button>
+        <a class="btn" id="empty-options" href="#">Open Settings</a>
+      </div>
+    </section>
+
+    <section id="spotlight" class="spotlight" hidden>
+      <div class="spot-left">
+        <div class="spot-heading">Push your work forward</div>
+        <a id="spot-cta" class="sticker" href="#" target="_blank">
+          <svg viewBox="0 0 100 100" width="94" height="94" aria-hidden="true">
+            <path fill="#f8e74c" d="M50 2 L58 12 L70 5 L73 17 L86 15 L84 28 L97 31 L90 42 L99 50 L90 58 L97 69 L84 72 L86 85 L73 83 L70 95 L58 88 L50 98 L42 88 L30 95 L27 83 L14 85 L16 72 L3 69 L10 58 L1 50 L10 42 L3 31 L16 28 L14 15 L27 17 L30 5 L42 12 Z" />
+          </svg>
+          <span>Let's<br />do it →</span>
+        </a>
+      </div>
+      <div class="spot-right">
+        <div class="spot-title" id="spot-title"></div>
+        <div class="spot-reason" id="spot-reason"></div>
+        <div class="spot-actions">
+          <button type="button" class="act-btn spot-webhook-btn" id="spot-webhook" data-webhook-key="spotlight" hidden>Send to Grok Bot</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="brief-grid" class="flow-layout" hidden>
+      <div class="flow-main">
+        <article class="card" id="prio-card">
+          <div class="card-head">
+            <h2>Top priorities</h2>
+            <span class="muted small" id="prio-count"></span>
+          </div>
+          <ul id="priorities" class="items"></ul>
+        </article>
+
+        <article class="card" id="suspenses-card" hidden>
+          <div class="card-head">
+            <h2>Det 105 &amp; Military Suspenses</h2>
+            <div class="row">
+              <span class="muted small" id="suspenses-meta"></span>
+              <button class="act-btn" id="suspenses-add-all" hidden>Add all to Calendar</button>
+            </div>
+          </div>
+          <p class="section-summary" id="suspenses-summary" hidden></p>
+          <ul id="suspenses-list" class="items compact"></ul>
+        </article>
+
+        <article class="card" id="canvas-card" hidden>
+          <div class="card-head">
+            <h2>Coursework &amp; grades</h2>
+            <span class="muted small" id="canvas-meta"></span>
+          </div>
+          <p class="section-summary" id="canvas-summary" hidden></p>
+          <div id="canvas-courses" class="canvas-courses" hidden></div>
+          <ul id="canvas-list" class="items"></ul>
+          <details id="canvas-more-wrap" class="fyi-details" hidden>
+            <summary id="canvas-more-summary">All upcoming &amp; syllabi</summary>
+            <ul id="canvas-more-list" class="items compact"></ul>
+          </details>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Inbox highlights</h2>
+            <span class="muted small" id="inbox-meta"></span>
+          </div>
+          <p class="section-summary" id="inbox-summary" hidden></p>
+          <div id="inbox-spot" class="spotlight mini-spot" hidden></div>
+          <ul id="needs-reply" class="items"></ul>
+          <details id="fyi-wrap" class="fyi-details" hidden>
+            <summary id="fyi-summary">FYI</summary>
+            <ul id="fyi-list" class="items compact"></ul>
+          </details>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Tasks</h2>
+            <span class="muted small" id="tasks-meta"></span>
+          </div>
+          <p class="section-summary" id="tasks-summary" hidden></p>
+          <div id="tasks-spot" class="spotlight mini-spot" hidden></div>
+          <div id="pinned-todo" class="pinned-todo" hidden></div>
+          <ul id="tasks" class="items compact"></ul>
+        </article>
+
+        <article class="card" id="slipped-card" hidden>
+          <div class="card-head">
+            <h2>Slipped through the cracks</h2>
+            <span class="muted small" id="slipped-meta"></span>
+          </div>
+          <p class="section-summary" id="slipped-summary" hidden></p>
+          <ul id="slipped-list" class="items compact"></ul>
+        </article>
+      </div>
+
+      <aside class="flow-side">
+        <article class="card">
+          <div class="card-head">
+            <h2>Today's schedule</h2>
+            <span class="muted small" id="cal-meta"></span>
+          </div>
+          <p class="section-summary" id="cal-summary" hidden></p>
+          <ul id="timeline" class="items"></ul>
+        </article>
+      </aside>
+    </section>
+
+    <section id="archive-section" class="archive-section" hidden>
+      <details id="archive-wrap" class="archive-details">
+        <summary id="archive-summary">Completed archive (0)</summary>
+        <ul id="archive-list" class="items compact"></ul>
+      </details>
+    </section>
+
+    <footer class="foot muted">
+      <span id="brief-status">No brief yet.</span>
+      <span id="accounts-inline"></span>
+    </footer>
+  </main>
+
+  <dialog id="confirm-dialog" class="confirm-dialog">
+    <h3 id="confirm-title">Confirm action</h3>
+    <p id="confirm-msg" class="muted"></p>
+    <div class="row">
+      <button class="primary" id="confirm-ok">Confirm</button>
+      <button id="confirm-cancel">Cancel</button>
+    </div>
+  </dialog>
+  <script type="module" src="newtab.js"></script>
+</body>
+</html>

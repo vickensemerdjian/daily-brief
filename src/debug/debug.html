@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Morning Brief · Data inspector</title>
+  <link rel="stylesheet" href="../ui/base.css" />
+  <link rel="stylesheet" href="debug.css" />
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div>
+        <h1>Data inspector</h1>
+        <p class="muted" id="summary">Loading…</p>
+      </div>
+      <div class="row tight">
+        <button id="sync">Sync now</button>
+        <button id="full" title="Ignore cursors and re-download everything">Full resync</button>
+      </div>
+    </header>
+
+    <nav id="tabs">
+      <button data-tab="status" class="active">Status</button>
+      <button data-tab="threads">Inbox</button>
+      <button data-tab="events">Calendar</button>
+      <button data-tab="tasks">Tasks</button>
+      <button data-tab="docs">Docs</button>
+      <button data-tab="people">People</button>
+    </nav>
+
+    <div class="filters" id="filters" hidden>
+      <input id="q" type="search" placeholder="Filter…" />
+      <label class="check" id="inbox-only-wrap"><input type="checkbox" id="inbox-only" checked /> Inbox only</label>
+      <label class="check" id="hide-noise-wrap"><input type="checkbox" id="hide-noise" /> Hide promotions/social</label>
+    </div>
+
+    <section id="view" class="card"></section>
+  </main>
+  <script type="module" src="debug.js"></script>
+</body>
+</html>

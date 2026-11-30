@@ -1,0 +1,45 @@
+main { max-width: 720px; margin: 40px auto 80px; padding: 0 20px; display: grid; gap: 18px; }
+header { display: flex; gap: 14px; align-items: center; margin-bottom: 6px; }
+header h1 { margin: 0; }
+header p { margin: 0; }
+label { display: block; margin: 12px 0; font-weight: 500; }
+label input, label select { margin-top: 6px; font-weight: 400; }
+label.check-row { display: flex; align-items: center; gap: 10px; font-weight: 400; cursor: pointer; }
+label.check-row input { width: auto; margin: 0; }
+.row { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.row.tight { margin-top: 6px; flex-wrap: nowrap; }
+.status { font-size: 13px; color: var(--muted); }
+.status.ok { color: var(--ok); }
+.status.err { color: var(--danger); }
+details { margin-top: 8px; font-size: 13.5px; }
+summary { cursor: pointer; color: var(--muted); }
+details.card { margin-top: 0; font-size: inherit; }
+#manual-auth-wrap > summary { font-weight: 600; color: var(--text); }
+.manual-auth-stack { display: grid; gap: 18px; margin-top: 14px; }
+#accounts { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+#accounts li {
+  display: flex; align-items: center; gap: 12px;
+  border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+}
+#accounts li img, #accounts li .avatar {
+  width: 34px; height: 34px; border-radius: 50%; object-fit: cover;
+  background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 600;
+}
+#accounts li .who { flex: 1; min-width: 0; }
+#accounts li .who small { display: block; color: var(--muted); }
+#accounts li .acct-meta { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+#accounts li input[type="color"] {
+  width: 30px; height: 28px; padding: 2px; border-radius: 7px; cursor: pointer; flex-shrink: 0;
+}
+#accounts li input.acct-label {
+  max-width: 170px; padding: 4px 8px; font-size: 13px; border-radius: 7px;
+}
+#accounts .empty { color: var(--muted); border-style: dashed; justify-content: center; }
+.cal-groups { display: grid; gap: 12px; margin-top: 12px; }
+.cal-group { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.cal-group-head { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+.cal-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.cal-items label.check-row { margin: 0; padding: 4px 0; }
+.cal-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(0, 0, 0, 0.12); }
+.cal-empty { color: var(--muted); font-size: 13.5px; margin: 4px 0; }
+a { color: var(--accent); }

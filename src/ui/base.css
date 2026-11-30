@@ -1,0 +1,82 @@
+:root {
+  --bg: #f6f4ef;
+  --card: #ffffff;
+  --text: #1f1d2b;
+  --muted: #6b6878;
+  --border: #e6e2d9;
+  --accent: #ff7a59;
+  --accent-ink: #ffffff;
+  --ok: #2f9e6b;
+  --warn: #d9822b;
+  --danger: #e5484d;
+  --radius: 14px;
+  color-scheme: light dark;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17161d;
+  --card: #211f2a;
+  --text: #eceaf3;
+  --muted: #9a97a8;
+  --border: #2f2c3a;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17161d;
+    --card: #211f2a;
+    --text: #eceaf3;
+    --muted: #9a97a8;
+    --border: #2f2c3a;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+}
+h1, h2, h3 { margin: 0 0 8px; letter-spacing: -0.01em; }
+.muted { color: var(--muted); }
+button, .btn {
+  font: inherit;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  padding: 7px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+button.danger { color: var(--danger); }
+button:disabled { opacity: 0.5; cursor: default; }
+input, select {
+  font: inherit;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+code {
+  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+  word-break: break-all;
+}
+.pill { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--border); }
+.pill.ok { color: var(--ok); border-color: currentColor; }
+.pill.warn { color: var(--warn); border-color: currentColor; }
+.pill.bad { color: var(--danger); border-color: currentColor; }

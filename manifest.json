@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Morning Brief",
+  "version": "0.1.0",
+  "description": "Lightweight login & sync companion for the Morning Brief desktop app.",
+
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "morning-brief@zen.local",
+      "strict_min_version": "128.0"
+    }
+  },
+
+  "permissions": ["storage", "identity", "alarms", "nativeMessaging", "cookies"],
+
+  "host_permissions": [
+    "https://accounts.google.com/*",
+    "https://oauth2.googleapis.com/*",
+    "https://openidconnect.googleapis.com/*",
+    "https://login.microsoftonline.com/*",
+    "https://graph.microsoft.com/*"
+  ],
+
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+
+  "background": {
+    "scripts": ["src/ext-background.js"],
+    "type": "module"
+  },
+
+  "action": {
+    "default_icon": "icons/icon.svg",
+    "default_title": "Morning Brief — Manage Logins",
+    "default_popup": "src/ext-popup/popup.html"
+  },
+
+  "options_ui": {
+    "page": "src/ext-popup/popup.html",
+    "open_in_tab": true
+  },
+
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  }
+}
