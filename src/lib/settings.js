@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS = {
   autoBuildEnabled: true,
   openOnStartup: false,
   autoAddSuspenses: false,
-  themeMode: "sun",
+  themeMode: "system",
   soundEnabled: true,
   locationName: "",
   locationLat: 37.7749,

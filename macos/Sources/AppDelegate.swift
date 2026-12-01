@@ -82,17 +82,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
     }
 
     private static func resolveInitialTheme(from storage: StorageManager) -> String {
-        if let raw = try? storage.get(keysJson: "[\"lastResolvedTheme\",\"settings\"]"),
+        if let raw = try? storage.get(keysJson: "[\"settings\"]"),
            let data = raw.data(using: .utf8),
-           let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            if let last = parsed["lastResolvedTheme"] as? String, last == "dark" || last == "light" {
-                return last
-            }
-            if let settings = parsed["settings"] as? [String: Any],
-               let mode = settings["themeMode"] as? String,
-               mode == "dark" || mode == "light" {
-                return mode
-            }
+           let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let settings = parsed["settings"] as? [String: Any],
+           let mode = settings["themeMode"] as? String,
+           mode == "dark" || mode == "light" {
+            return mode
         }
         let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark ? "dark" : "light"

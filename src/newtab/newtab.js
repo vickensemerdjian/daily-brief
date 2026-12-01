@@ -1,5 +1,5 @@
 import { call } from "../lib/messaging.js";
-import { resolveTheme } from "../lib/sun.js";
+import { resolveTheme, watchSystemTheme } from "../lib/sun.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -42,15 +42,22 @@ let navTransitioning = false;
 
 let artToken = 0;
 
+let cachedThemeSettings = null;
 async function syncTheme() {
   try {
     const s = await call("settings:get");
+    cachedThemeSettings = s;
     document.documentElement.dataset.theme = resolveTheme(s);
   } catch {
     // ignore
   }
 }
 syncTheme();
+watchSystemTheme(() => {
+  if (!cachedThemeSettings || (cachedThemeSettings.themeMode !== "light" && cachedThemeSettings.themeMode !== "dark")) {
+    document.documentElement.dataset.theme = resolveTheme(cachedThemeSettings);
+  }
+});
 applyArtwork(new Date());
 
 function applyArtwork(viewDate, { animate = false } = {}) {

@@ -193,31 +193,22 @@
 
       <section class="card" id="sec-appearance">
         <div class="section-head">
-          <h2>Appearance &amp; Location</h2>
-          <p class="section-note">Editorial paper palette follows local sunrise and sunset when set to automatic.</p>
+          <h2>Appearance</h2>
+          <p class="section-note">Follows your device appearance automatically, or lock it to Light or Dark.</p>
         </div>
-        <div class="field-grid">
-          <label>Theme
-            <select id="themeMode">
-              <option value="sun">Sunrise / Sunset (automatic)</option>
-              <option value="light">Always Light</option>
-              <option value="dark">Always Dark</option>
-            </select>
-          </label>
-          <label>Location label <span class="muted">(optional)</span>
-            <input id="locationName" placeholder="San Francisco, CA" /></label>
-        </div>
+        <label>Theme
+          <select id="themeMode">
+            <option value="system">System (match device)</option>
+            <option value="light">Always Light</option>
+            <option value="dark">Always Dark</option>
+          </select>
+        </label>
         <div class="toggle-list">
           <label class="check-row"><input id="soundEnabled" type="checkbox" /> Calm opening chime</label>
-        </div>
-        <div class="field-grid">
-          <label>Latitude <input id="locationLat" type="number" step="0.0001" placeholder="37.7749" /></label>
-          <label>Longitude <input id="locationLng" type="number" step="0.0001" placeholder="-122.4194" /></label>
         </div>
         <div class="row">
           <button class="primary" id="save-theme">Save</button>
           <button id="preview-sound" type="button">Preview chime</button>
-          <button id="detect-location">Use current location</button>
           <span class="status" id="theme-status"></span>
         </div>
       </section>

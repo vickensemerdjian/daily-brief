@@ -1,5 +1,5 @@
 import { call } from "../lib/messaging.js";
-import { getSunTimes, resolveTheme } from "../lib/sun.js";
+import { resolveTheme, watchSystemTheme } from "../lib/sun.js";
 import { AI_PROVIDERS } from "../ai/llm.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,11 +20,13 @@ const aiState = {
 
 async function loadSettings() {
   const s = await call("settings:get");
-  for (const k of ["googleClientId", "googleClientSecret", "googleRedirectMode", "microsoftClientId", "microsoftTenant", "briefTime", "todoDocUrl", "grokbotEmail", "canvasBaseUrl", "canvasToken", "grokbotWebhookUrl", "grokbotWebhookKey", "themeMode", "locationName", "locationLat", "locationLng"]) {
+  for (const k of ["googleClientId", "googleClientSecret", "googleRedirectMode", "microsoftClientId", "microsoftTenant", "briefTime", "todoDocUrl", "grokbotEmail", "canvasBaseUrl", "canvasToken", "grokbotWebhookUrl", "grokbotWebhookKey"]) {
     $(k).value = s[k] ?? "";
   }
-  document.documentElement.dataset.theme = resolveTheme(s);
-  showSunPreview(s);
+  const mode = s.themeMode === "light" || s.themeMode === "dark" ? s.themeMode : "system";
+  $("themeMode").value = mode;
+  document.documentElement.dataset.theme = resolveTheme({ ...s, themeMode: mode });
+  showThemeStatus(mode);
   $("autoBuildEnabled").checked = s.autoBuildEnabled !== false;
   $("openOnStartup").checked = Boolean(s.openOnStartup);
   $("autoAddSuspenses").checked = Boolean(s.autoAddSuspenses);
@@ -62,53 +64,32 @@ async function showSchedule() {
   }
 }
 
-function showSunPreview(s) {
-  const lat = Number(s?.locationLat);
-  const lng = Number(s?.locationLng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-  const { sunrise, sunset } = getSunTimes(new Date(), lat, lng);
-  if (sunrise && sunset) {
-    const fmt = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    status($("theme-status"), `Sunrise ${fmt(sunrise)} · Sunset ${fmt(sunset)}`);
+function showThemeStatus(mode) {
+  const resolved = resolveTheme({ themeMode: mode });
+  if (mode === "light" || mode === "dark") {
+    status($("theme-status"), `Always ${resolved}`);
+  } else {
+    status($("theme-status"), `Matching device (${resolved})`);
   }
 }
 
-$("save-theme").onclick = async () => {
-  const lat = parseFloat($("locationLat").value);
-  const lng = parseFloat($("locationLng").value);
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
-    status($("theme-status"), "Enter valid latitude (-90..90) and longitude (-180..180)", "err");
-    return;
+watchSystemTheme(() => {
+  const mode = $("themeMode")?.value || "system";
+  if (mode === "system") {
+    document.documentElement.dataset.theme = resolveTheme({ themeMode: "system" });
+    showThemeStatus("system");
   }
+});
+
+$("save-theme").onclick = async () => {
   const s = await call("settings:save", {
     patch: {
       themeMode: $("themeMode").value,
       soundEnabled: $("soundEnabled")?.checked !== false,
-      locationName: $("locationName").value.trim(),
-      locationLat: lat,
-      locationLng: lng,
     },
   });
   document.documentElement.dataset.theme = resolveTheme(s);
-  showSunPreview(s);
-};
-
-$("detect-location").onclick = () => {
-  if (!navigator.geolocation) {
-    status($("theme-status"), "Geolocation unavailable; enter coordinates manually", "err");
-    return;
-  }
-  status($("theme-status"), "Detecting location…");
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      $("locationLat").value = pos.coords.latitude.toFixed(4);
-      $("locationLng").value = pos.coords.longitude.toFixed(4);
-      if (!$("locationName").value.trim()) $("locationName").value = "Current location";
-      showSunPreview({ locationLat: pos.coords.latitude, locationLng: pos.coords.longitude });
-    },
-    (err) => status($("theme-status"), err.message || "Location permission denied", "err"),
-    { timeout: 10_000 }
-  );
+  showThemeStatus(s.themeMode);
 };
 
 $("save-google").onclick = async () => {

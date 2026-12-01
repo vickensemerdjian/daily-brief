@@ -51,7 +51,7 @@ Open **Settings** (the gear icon in the top-right corner) and fill in two things
 - **Multiple accounts & calendar filtering:** connect multiple personal Gmail accounts (plus optional read-only Outlook) and toggle individual calendars on or off per account.
 - **Meeting prep & loose ends:** surfaces relevant email threads and Drive docs next to your meetings, plus threads waiting on a reply.
 - **Your choice of AI:** works with Gemini, GPT/o-series, or Claude using your own key.
-- **Runs on your schedule:** generates a fresh brief automatically at `06:00` (or whenever you set it), catches up when your computer wakes up, and adapts light/dark themes to sunrise and sunset.
+- **Runs on your schedule:** generates a fresh brief automatically at `06:00` (or whenever you set it), catches up when your computer wakes up, and matches your device's light and dark appearance.
 
 ---
 

@@ -109,9 +109,6 @@ class MorningBriefApp:
         self.server.stop()
 
     def _resolve_initial_theme(self) -> str:
-        last = self.storage.get_value("lastResolvedTheme")
-        if last in ("light", "dark"):
-            return last
         settings = self.storage.get_value("settings")
         if isinstance(settings, dict) and settings.get("themeMode") in ("light", "dark"):
             return str(settings["themeMode"])
