@@ -1,7 +1,7 @@
 // AI email triage: batches uncached inbox threads into structured Gemini calls,
 // pre-filtering Promotions/Social and caching results in IndexedDB by content hash.
 
-import { generate } from "./gemini.js";
+import { generate } from "./llm.js";
 import * as db from "../model/db.js";
 import { hashString, isAutomatedBriefThread } from "../lib/util.js";
 

@@ -4,7 +4,7 @@ import { getSettings, saveSettings } from "./lib/settings.js";
 import { listAccounts, getAccount, patchAccount, removeAccount, publicView, ReconnectRequired } from "./auth/token-store.js";
 import { connectGoogleAccount, googleFetch, redirectUris } from "./auth/google-auth.js";
 import { connectMicrosoftAccount, graphFetch, microsoftRedirectUri } from "./auth/microsoft-auth.js";
-import { listModels, generate } from "./ai/gemini.js";
+import { listModels, generate } from "./ai/llm.js";
 import { buildDayTimeline, synthesizeBrief } from "./ai/synthesize.js";
 import { addSuspenseToCalendar, autoAddSuspensesToCalendar } from "./ai/suspenses.js";
 import { scheduleDaily, isBriefDue, markBriefBuilt, todayKey, ALARMS } from "./background/scheduler.js";
@@ -13,25 +13,12 @@ import { listAccountCalendars } from "./providers/google/calendar.js";
 import { archiveThread, markThreadRead, completeTask, rsvpEvent } from "./providers/google/actions.js";
 import { testCanvas } from "./providers/canvas/canvas.js";
 import { sendBriefToGrokBot } from "./lib/grokbot.js";
-import { pushToDesktopApp, scheduleDesktopSync } from "./lib/desktop-sync.js";
 import { isAutomatedBriefThread, isCalendarVisible, keepAlive, sanitizeBrief } from "./lib/util.js";
 import * as db from "./model/db.js";
-
-const IS_DESKTOP_APP = Boolean(globalThis.__MORNING_BRIEF_MACOS__);
-const DESKTOP_SYNC_ALARM = "desktop-sync";
 
 // ---------- lifecycle ----------
 
 async function init({ fromStartup = false } = {}) {
-  if (!IS_DESKTOP_APP) {
-    await browser.alarms.clear(ALARMS.ALARM).catch(() => {});
-    await browser.alarms.clear(ALARMS.SYNC_ALARM).catch(() => {});
-    await browser.alarms.create(DESKTOP_SYNC_ALARM, { periodInMinutes: 15 });
-    await refreshBadge();
-    scheduleDesktopSync("startup", 600);
-    return;
-  }
-
   const { briefTime, autoBuildEnabled, openOnStartup } = await getSettings();
   await scheduleDaily(briefTime);
   await refreshBadge();
@@ -52,14 +39,6 @@ browser.runtime.onInstalled.addListener(async ({ reason }) => {
 browser.runtime.onStartup.addListener(() => init({ fromStartup: true }));
 
 browser.alarms.onAlarm.addListener(async (alarm) => {
-  if (!IS_DESKTOP_APP) {
-    if (alarm.name === DESKTOP_SYNC_ALARM) {
-      await pushToDesktopApp({ reason: "alarm" });
-      await refreshBadge();
-    }
-    return;
-  }
-
   const { briefTime, autoBuildEnabled } = await getSettings();
   if (alarm.name === ALARMS.ALARM) {
     if (autoBuildEnabled !== false) await buildBrief("schedule");
@@ -74,31 +53,7 @@ browser.alarms.onAlarm.addListener(async (alarm) => {
 });
 
 browser.action.onClicked.addListener(() => {
-  if (!IS_DESKTOP_APP) {
-    browser.runtime.openOptionsPage();
-    return;
-  }
   browser.tabs.create({ url: browser.runtime.getURL("src/newtab/newtab.html") });
-});
-
-browser.storage?.onChanged?.addListener((changes, area) => {
-  if (!IS_DESKTOP_APP && area === "local" && (changes.accounts || changes.settings)) {
-    scheduleDesktopSync("storage", 600);
-  }
-});
-
-browser.runtime.onExtensionSync?.addListener(async () => {
-  const { briefTime, autoBuildEnabled } = await getSettings();
-  await scheduleDaily(briefTime);
-  await refreshBadge();
-  const accounts = await listAccounts();
-  if (!accounts.length) return;
-  if (autoBuildEnabled !== false && !(await db.getBrief(todayKey()))) {
-    await buildBrief("sync").catch(() => {});
-  } else {
-    await sync().catch(() => {});
-    await retryPendingGrokBotEmail().catch(() => {});
-  }
 });
 
 // ---------- sync ----------
@@ -189,7 +144,7 @@ async function buildBrief(trigger) {
     await markBriefBuilt();
     await maybeSendGrokBot(brief, accounts, { force: trigger === "schedule" });
     await refreshBadge();
-    if (IS_DESKTOP_APP && trigger !== "manual" && typeof window !== "undefined") {
+    if (trigger !== "manual" && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("morningbrief:refresh"));
     }
     return brief;
@@ -209,11 +164,6 @@ async function refreshBadge() {
     await browser.action.setBadgeBackgroundColor({ color: "#e5484d" });
     await browser.action.setBadgeText({ text: "!" });
     await browser.action.setTitle({ title: `Morning Brief: ${broken} account(s) need reconnecting` });
-    return;
-  }
-  if (!IS_DESKTOP_APP) {
-    await browser.action.setBadgeText({ text: "" });
-    await browser.action.setTitle({ title: "Morning Brief · Manage Logins (synced to Mac app)" });
     return;
   }
   const { brief } = await browser.storage.local.get("brief");
@@ -285,15 +235,13 @@ const handlers = {
   "accounts:addGoogle": async ({ loginHint }) => {
     const acct = await connectGoogleAccount({ loginHint });
     await refreshBadge();
-    if (IS_DESKTOP_APP) sync({ accountId: acct.id }).catch(() => {}); // fill the cache in the background
-    else scheduleDesktopSync("account-added", 200);
+    sync({ accountId: acct.id }).catch(() => {}); // fill the cache in the background
     return publicView(acct);
   },
   "accounts:addMicrosoft": async ({ loginHint }) => {
     const acct = await connectMicrosoftAccount({ loginHint });
     await refreshBadge();
-    if (IS_DESKTOP_APP) sync({ accountId: acct.id }).catch(() => {});
-    else scheduleDesktopSync("account-added", 200);
+    sync({ accountId: acct.id }).catch(() => {});
     return publicView(acct);
   },
   "accounts:remove": async ({ id }) => {
@@ -306,7 +254,6 @@ const handlers = {
       await browser.storage.local.set({ calendarsByAccount: next });
     }
     await refreshBadge();
-    if (!IS_DESKTOP_APP) scheduleDesktopSync("account-removed", 200);
     return true;
   },
   "calendars:list": async ({ refresh = false } = {}) => {
@@ -380,7 +327,7 @@ const handlers = {
       if (storedBrief?.dateKey === today) {
         await browser.storage.local.set({ brief: updated });
       }
-      if (IS_DESKTOP_APP && typeof window !== "undefined") {
+      if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("morningbrief:refresh"));
       }
     }
@@ -411,9 +358,6 @@ const handlers = {
     if (!grokbotWebhookUrl) throw new Error("Configure the Grok Bot Webhook URL in Settings first.");
     const parsed = new URL(grokbotWebhookUrl);
     if (parsed.protocol !== "https:") throw new Error("Webhook URL must use https://.");
-    const origin = `${parsed.origin}/*`;
-    const hasPerm = await browser.permissions.contains({ origins: [origin] });
-    if (!hasPerm) throw new Error(`Host permission not granted for ${parsed.origin}. Save the URL in Settings first.`);
 
     const headers = { "Content-Type": "application/json" };
     if (grokbotWebhookKey) {
@@ -458,9 +402,24 @@ const handlers = {
     }
     return testGoogleAccount(id);
   },
-  "gemini:models": ({ key }) => listModels(key),
-  "gemini:test": async () =>
-    generate({ prompt: "Reply with exactly: Morning Brief is connected.", temperature: 0, retries: 1 }),
+  "ai:models": ({ provider, key } = {}) => listModels({ provider, key }),
+  "ai:test": ({ provider, key, model } = {}) =>
+    generate({
+      provider,
+      keyOverride: key,
+      model,
+      prompt: "Reply with exactly: Morning Brief is connected.",
+      temperature: 0,
+      retries: 1,
+    }),
+  "gemini:models": ({ key } = {}) => listModels({ provider: "google", key }),
+  "gemini:test": () =>
+    generate({
+      provider: "google",
+      prompt: "Reply with exactly: Morning Brief is connected.",
+      temperature: 0,
+      retries: 1,
+    }),
   "canvas:test": async ({ baseUrl, token }) => {
     const s = await getSettings();
     return testCanvas({
@@ -577,8 +536,6 @@ const handlers = {
     return syncStatus();
   },
   "sync:status": () => syncStatus(),
-  "desktop:syncNow": () => pushToDesktopApp({ reason: "manual", throwOnError: true }),
-  "desktop:status": async () => browser.storage.local.get(["desktopSyncStatus", "extensionSyncMeta"]),
   "data:list": ({ store, fromMs, toMs }) => listData(store, fromMs, toMs),
 };
 

@@ -8,164 +8,227 @@
 </head>
 <body>
   <main>
-    <header>
-      <img src="../../icons/icon.svg" alt="" width="40" height="40" />
-      <div>
-        <h1>Morning Brief</h1>
-        <p class="muted" id="options-subtitle">Settings &amp; connected accounts</p>
+    <nav class="topbar">
+      <div class="crumb">
+        <span class="muted">Morning Brief /</span>
+        <span>Settings</span>
       </div>
-    </header>
-
-    <section class="card" id="sync-card" hidden>
-      <h2 id="sync-card-title">Mac App Sync</h2>
-      <p class="muted" id="sync-card-desc"></p>
-      <div class="row">
-        <button class="primary" id="sync-desktop-now" type="button" hidden>Sync logins to Mac App</button>
-        <span class="status" id="sync-desktop-status"></span>
+      <div class="top-actions">
+        <a class="btn ghost" href="../newtab/newtab.html">Brief</a>
       </div>
-    </section>
+    </nav>
 
-    <section class="card" id="perm-card" hidden>
-      <h2>1 · Allow network access</h2>
-      <p class="muted">Firefox needs your OK for the extension to reach Google and Gemini.</p>
-      <button class="primary" id="grant-perms">Grant access</button>
-    </section>
+    <div class="settings-shell">
+      <nav class="section-nav" id="section-nav" aria-label="Settings sections">
+        <a href="#sec-accounts">Accounts</a>
+        <a href="#calendars-card">Calendars</a>
+        <a href="#sec-ai">AI Provider</a>
+        <a href="#sec-schedule">Schedule</a>
+        <a href="#sec-canvas">Canvas</a>
+        <a href="#sec-webhook">Webhook</a>
+        <a href="#sec-appearance">Appearance</a>
+      </nav>
 
-    <details class="card" id="manual-auth-wrap" open>
-      <summary id="manual-auth-summary">Accounts, OAuth &amp; Canvas</summary>
-      <div class="manual-auth-stack">
-        <section class="card">
-          <h2>Google OAuth client</h2>
-          <p class="muted">From Google Cloud Console → Credentials → OAuth client ID.</p>
-          <label>Client ID <input id="googleClientId" placeholder="xxxx.apps.googleusercontent.com" /></label>
-          <label>Client secret <span class="muted">(Desktop-app clients only)</span>
-            <input id="googleClientSecret" type="password" placeholder="GOCSPX-…" /></label>
-          <label>Client type / redirect
-            <select id="googleRedirectMode">
-              <option value="loopback">Desktop app (loopback redirect) — recommended</option>
-              <option value="extension">Web application (extension redirect)</option>
+      <div class="settings-body">
+        <header class="settings-head">
+          <h1>Settings</h1>
+          <p class="lead" id="options-subtitle">Connected accounts, models, schedule, and paper theme.</p>
+        </header>
+
+        <div class="settings-flow">
+      <section class="card" id="sec-accounts">
+        <div class="section-head">
+          <h2>Accounts</h2>
+          <p class="section-note">Connect Gmail accounts and optional read-only Outlook mail. Personal Gmail OAuth tokens in Testing mode require a quick reconnect every 7 days.</p>
+        </div>
+        <ul id="accounts"></ul>
+        <div class="row">
+          <button class="primary" id="add-google">+ Connect Gmail account</button>
+          <button id="add-microsoft">+ Connect Outlook (read-only)</button>
+        </div>
+
+        <details class="disclosure" id="oauth-clients-wrap">
+          <summary id="oauth-clients-summary">OAuth Client Credentials (Google &amp; Microsoft)</summary>
+          <div class="oauth-clients-stack">
+            <div class="oauth-group">
+              <h3>Google OAuth client</h3>
+              <p class="section-note">From Google Cloud Console → Credentials → OAuth client ID.</p>
+              <label>Client ID <input id="googleClientId" placeholder="xxxx.apps.googleusercontent.com" /></label>
+              <div class="field-grid">
+                <label>Client secret <span class="muted">(Desktop-app clients only)</span>
+                  <input id="googleClientSecret" type="password" placeholder="GOCSPX-…" /></label>
+                <label>Client type / redirect
+                  <select id="googleRedirectMode">
+                    <option value="loopback">Desktop app (loopback redirect) — recommended</option>
+                    <option value="extension">Web application (localhost redirect)</option>
+                  </select>
+                </label>
+              </div>
+              <details class="uri-details">
+                <summary>Redirect URIs for this install</summary>
+                <p>Loopback: <code id="uri-loopback">…</code></p>
+                <p>Localhost: <code id="uri-extension">…</code>
+                  <br /><span class="muted">Only needed for “Web application” clients — add it under Authorized redirect URIs.</span></p>
+              </details>
+              <div class="row"><button class="primary" id="save-google">Save</button><span class="status" id="google-status"></span></div>
+            </div>
+
+            <div class="oauth-group">
+              <h3>Microsoft Entra (Outlook read-only)</h3>
+              <p class="section-note">From Azure Portal → App registrations (Single-page / Mobile &amp; desktop redirect). Requests <code>User.Read</code> &amp; <code>Mail.Read</code> only. Work/school tenants may require IT admin approval.</p>
+              <div class="field-grid">
+                <label>Application (client) ID <input id="microsoftClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></label>
+                <label>Tenant <span class="muted">(<code>common</code>, <code>organizations</code>, <code>consumers</code>, or tenant ID)</span>
+                  <input id="microsoftTenant" placeholder="common" /></label>
+              </div>
+              <details class="uri-details">
+                <summary>Redirect URI for this install</summary>
+                <p>Localhost: <code id="uri-ms-extension">…</code></p>
+              </details>
+              <div class="row"><button class="primary" id="save-ms">Save</button><span class="status" id="ms-status"></span></div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="card" id="calendars-card" hidden>
+        <div class="section-head">
+          <h2>Calendars</h2>
+          <p class="section-note">Choose which calendars appear in your morning brief.</p>
+        </div>
+        <div id="calendars-list" class="cal-groups"></div>
+        <div class="row">
+          <button class="primary" id="save-calendars" type="button">Save</button>
+          <button id="refresh-calendars" type="button">Refresh list</button>
+          <span class="status" id="calendars-status"></span>
+        </div>
+      </section>
+
+      <section class="card" id="sec-ai">
+        <div class="section-head">
+          <h2>AI Provider</h2>
+          <p class="section-note" id="ai-provider-help"></p>
+        </div>
+        <div class="field-grid">
+          <label>Provider
+            <select id="aiProvider">
+              <option value="google">Google (Gemini)</option>
+              <option value="openai">OpenAI (GPT / o-series)</option>
+              <option value="anthropic">Anthropic (Claude)</option>
             </select>
           </label>
-          <details>
-            <summary>Redirect URIs for this install</summary>
-            <p>Loopback: <code id="uri-loopback">…</code></p>
-            <p>Extension: <code id="uri-extension">…</code>
-              <br /><span class="muted">Only needed for “Web application” clients — add it under Authorized redirect URIs.</span></p>
-          </details>
-          <div class="row"><button class="primary" id="save-google">Save</button><span class="status" id="google-status"></span></div>
-        </section>
-
-        <section class="card">
-          <h2>Microsoft Entra (Outlook read-only)</h2>
-          <p class="muted">From Azure Portal → App registrations (Single-page / Web redirect). Requests <code>User.Read</code> &amp; <code>Mail.Read</code> only. Work/school tenants may require IT admin approval.</p>
-          <label>Application (client) ID <input id="microsoftClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></label>
-          <label>Tenant <span class="muted">(<code>common</code>, <code>organizations</code>, <code>consumers</code>, or tenant ID)</span>
-            <input id="microsoftTenant" placeholder="common" /></label>
-          <details>
-            <summary>Redirect URI for this install</summary>
-            <p>Extension: <code id="uri-ms-extension">…</code></p>
-          </details>
-          <div class="row"><button class="primary" id="save-ms">Save</button><span class="status" id="ms-status"></span></div>
-        </section>
-
-        <section class="card">
-          <h2>Accounts</h2>
-          <p class="muted">Connect up to as many Gmail accounts as you like. Personal Gmail needs a quick reconnect every 7 days.</p>
-          <ul id="accounts"></ul>
-          <div class="row">
-            <button class="primary" id="add-google">+ Connect Gmail account</button>
-            <button id="add-microsoft">+ Connect Outlook (read-only)</button>
-            <a class="btn" href="../debug/debug.html" target="_blank">Data inspector</a>
-          </div>
-        </section>
-
-        <section class="card">
-          <h2>Canvas LMS</h2>
-          <p class="muted">Connect Canvas to pull active courses, syllabi, grade weights, and upcoming assignments.
-            Leave <b>Access token</b> blank to use your active Canvas browser login in Zen (recommended if your school disables token creation).</p>
-          <label>Canvas URL <input id="canvasBaseUrl" placeholder="https://canvas.instructure.com" /></label>
-          <label>Access token <span class="muted">(optional — leave blank for browser session)</span>
-            <input id="canvasToken" type="password" placeholder="Leave blank if using browser login…" /></label>
-          <div class="row">
-            <button class="primary" id="save-canvas">Save</button>
-            <button id="signin-canvas" type="button" hidden>Sign in to Canvas</button>
-            <button id="test-canvas">Test</button>
-            <span class="status" id="canvas-status"></span>
-          </div>
-        </section>
-      </div>
-    </details>
-
-    <section class="card">
-      <h2>Gemini</h2>
-      <p class="muted">Free-tier key from <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a>.
-        Free-tier prompts may be used by Google to improve its products.</p>
-      <label>API key <input id="geminiApiKey" type="password" placeholder="AIza…" /></label>
-      <label>Model
-        <div class="row tight">
-          <select id="geminiModel"><option value="">— load models —</option></select>
-          <button id="load-models">Load</button>
+          <label>Model
+            <div class="row tight">
+              <select id="aiModel"><option value="">— load models —</option></select>
+              <button id="load-models" type="button">Load</button>
+            </div>
+          </label>
         </div>
-      </label>
-      <div class="row"><button class="primary" id="save-gemini">Save</button><button id="test-gemini">Test</button><span class="status" id="gemini-status"></span></div>
-    </section>
+        <label>API key <input id="aiApiKey" type="password" placeholder="AIza…" /></label>
+        <div class="row">
+          <button class="primary" id="save-ai" type="button">Save</button>
+          <button id="test-ai" type="button">Test</button>
+          <span class="status" id="ai-status"></span>
+        </div>
+      </section>
 
-    <section class="card">
-      <h2>Schedule &amp; To-do doc</h2>
-      <label class="check-row"><input id="autoBuildEnabled" type="checkbox" /> Automatically generate brief daily</label>
-      <label class="check-row"><input id="openOnStartup" type="checkbox" /> Open Morning Brief tab on browser startup</label>
-      <label class="check-row"><input id="autoAddSuspenses" type="checkbox" /> Automatically add Det 105 military suspenses to Google Calendar</label>
-      <label>Generate the brief every day at <input id="briefTime" type="time" /></label>
-      <label>Pinned Google Drive to-do list <span class="muted">(optional URL or file ID)</span>
-        <input id="todoDocUrl" placeholder="https://drive.google.com/file/d/…/view" /></label>
-      <label>Daily brief email recipient <span class="muted">(optional — e.g. agent or personal inbox)</span>
-        <input id="grokbotEmail" type="email" placeholder="agent@example.com" /></label>
-      <div class="row"><button class="primary" id="save-schedule">Save</button><button id="send-grokbot" type="button">Send to Grok Bot now</button><span class="status" id="schedule-status"></span></div>
-    </section>
+      <section class="card" id="sec-schedule">
+        <div class="section-head">
+          <h2>Schedule &amp; To-do doc</h2>
+          <p class="section-note">Daily synthesis time, launch behavior, and pinned checklists.</p>
+        </div>
+        <div class="toggle-list">
+          <label class="check-row"><input id="autoBuildEnabled" type="checkbox" /> Automatically generate brief daily</label>
+          <label class="check-row"><input id="openOnStartup" type="checkbox" /> Open Morning Brief window on launch</label>
+          <label class="check-row"><input id="autoAddSuspenses" type="checkbox" /> Automatically add Det 105 military suspenses to Google Calendar</label>
+        </div>
+        <label>Generate the brief every day at <input class="time-input" id="briefTime" type="time" /></label>
+        <div class="field-grid">
+          <label>Pinned Google Drive to-do list <span class="muted">(optional URL or file ID)</span>
+            <input id="todoDocUrl" placeholder="https://drive.google.com/file/d/…/view" /></label>
+          <label>Daily brief email recipient <span class="muted">(optional — e.g. agent or personal inbox)</span>
+            <input id="grokbotEmail" type="email" placeholder="agent@example.com" /></label>
+        </div>
+        <div class="row">
+          <button class="primary" id="save-schedule">Save</button>
+          <button id="send-grokbot" type="button">Send to Grok Bot now</button>
+          <span class="status" id="schedule-status"></span>
+        </div>
+      </section>
 
-    <section class="card" id="calendars-card" hidden>
-      <h2>Calendars</h2>
-      <p class="muted">Choose which calendars appear in your morning brief.</p>
-      <div id="calendars-list" class="cal-groups"></div>
-      <div class="row">
-        <button class="primary" id="save-calendars" type="button">Save</button>
-        <button id="refresh-calendars" type="button">Refresh list</button>
-        <span class="status" id="calendars-status"></span>
+      <section class="card" id="sec-canvas">
+        <div class="section-head">
+          <h2>Canvas LMS</h2>
+          <p class="section-note">Connect Canvas to pull active courses, syllabi, grade weights, and upcoming assignments. Click <b>Sign in to Canvas</b> to use your school Canvas session, or paste an optional Access token.</p>
+        </div>
+        <div class="field-grid">
+          <label>Canvas URL <input id="canvasBaseUrl" placeholder="https://canvas.instructure.com" /></label>
+          <label>Access token <span class="muted">(optional — leave blank if signing in via window)</span>
+            <input id="canvasToken" type="password" placeholder="Leave blank if using Canvas sign-in…" /></label>
+        </div>
+        <div class="row">
+          <button class="primary" id="save-canvas">Save</button>
+          <button id="signin-canvas" type="button">Sign in to Canvas</button>
+          <button id="test-canvas">Test</button>
+          <span class="status" id="canvas-status"></span>
+        </div>
+      </section>
+
+      <section class="card" id="sec-webhook">
+        <div class="section-head">
+          <h2>Grok Bot Webhook</h2>
+          <p class="section-note">Optional HTTPS endpoint that receives the daily brief payload.</p>
+        </div>
+        <div class="field-grid">
+          <label>Webhook URL <span class="muted">(HTTPS endpoint from Grok Bot)</span>
+            <input id="grokbotWebhookUrl" type="url" placeholder="https://example.com/webhook/morning-brief" /></label>
+          <label>Secret sender key
+            <input id="grokbotWebhookKey" type="password" placeholder="Paste secret key from Grok Bot" /></label>
+        </div>
+        <div class="row">
+          <button class="primary" id="save-webhook">Save</button>
+          <span class="status" id="webhook-status"></span>
+        </div>
+      </section>
+
+      <section class="card" id="sec-appearance">
+        <div class="section-head">
+          <h2>Appearance &amp; Location</h2>
+          <p class="section-note">Editorial paper palette follows local sunrise and sunset when set to automatic.</p>
+        </div>
+        <div class="field-grid">
+          <label>Theme
+            <select id="themeMode">
+              <option value="sun">Sunrise / Sunset (automatic)</option>
+              <option value="light">Always Light</option>
+              <option value="dark">Always Dark</option>
+            </select>
+          </label>
+          <label>Location label <span class="muted">(optional)</span>
+            <input id="locationName" placeholder="San Francisco, CA" /></label>
+        </div>
+        <div class="toggle-list">
+          <label class="check-row"><input id="soundEnabled" type="checkbox" /> Calm opening chime</label>
+        </div>
+        <div class="field-grid">
+          <label>Latitude <input id="locationLat" type="number" step="0.0001" placeholder="37.7749" /></label>
+          <label>Longitude <input id="locationLng" type="number" step="0.0001" placeholder="-122.4194" /></label>
+        </div>
+        <div class="row">
+          <button class="primary" id="save-theme">Save</button>
+          <button id="preview-sound" type="button">Preview chime</button>
+          <button id="detect-location">Use current location</button>
+          <span class="status" id="theme-status"></span>
+        </div>
+      </section>
+    </div>
+
+    <footer class="foot muted">
+      <span>Stored locally · Keys never leave this device</span>
+      <span>Morning Brief</span>
+    </footer>
       </div>
-    </section>
-
-    <section class="card">
-      <h2>Grok Bot Webhook</h2>
-      <label>Webhook URL <span class="muted">(HTTPS endpoint from Grok Bot)</span>
-        <input id="grokbotWebhookUrl" type="url" placeholder="https://example.com/webhook/morning-brief" /></label>
-      <label>Secret sender key
-        <input id="grokbotWebhookKey" type="password" placeholder="Paste secret key from Grok Bot" /></label>
-      <div class="row"><button class="primary" id="save-webhook">Save</button><span class="status" id="webhook-status"></span></div>
-    </section>
-
-    <section class="card">
-      <h2>Appearance &amp; Location</h2>
-      <label>Theme
-        <select id="themeMode">
-          <option value="sun">Sunrise / Sunset (automatic)</option>
-          <option value="light">Always Light</option>
-          <option value="dark">Always Dark</option>
-        </select>
-      </label>
-      <label class="check-row"><input id="soundEnabled" type="checkbox" /> Calm opening chime</label>
-      <label>Location label <span class="muted">(optional)</span>
-        <input id="locationName" placeholder="San Francisco, CA" /></label>
-      <div class="row tight">
-        <label style="flex:1">Latitude <input id="locationLat" type="number" step="0.0001" placeholder="37.7749" /></label>
-        <label style="flex:1">Longitude <input id="locationLng" type="number" step="0.0001" placeholder="-122.4194" /></label>
-      </div>
-      <div class="row">
-        <button class="primary" id="save-theme">Save</button>
-        <button id="preview-sound" type="button" hidden>Preview chime</button>
-        <button id="detect-location">Use browser location</button>
-        <span class="status" id="theme-status"></span>
-      </div>
-    </section>
+    </div>
   </main>
   <script type="module" src="options.js"></script>
 </body>

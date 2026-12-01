@@ -164,7 +164,6 @@ struct WebRuntimeConfig {
     let appOrigin: String
     let oauthLoopbackUrl: String
     let oauthLocalhostUrl: String
-    let manifest: Any
     let shimSource: String
     let initialTheme: String
     let bridge: NativeBridge
@@ -174,7 +173,6 @@ struct WebRuntimeConfig {
             "appOrigin": appOrigin,
             "oauthLoopbackUrl": oauthLoopbackUrl,
             "oauthLocalhostUrl": oauthLocalhostUrl,
-            "manifest": manifest,
             "isHostEngine": isHostEngine,
             "windowRole": windowRole,
             "initialTheme": initialTheme,

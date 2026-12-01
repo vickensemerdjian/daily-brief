@@ -1,32 +1,26 @@
 import { call } from "../lib/messaging.js";
 import { getSunTimes, resolveTheme } from "../lib/sun.js";
+import { AI_PROVIDERS } from "../ai/llm.js";
 
 const $ = (id) => document.getElementById(id);
-
-const ORIGINS = browser.runtime.getManifest().host_permissions;
 
 function status(el, text, kind = "") {
   el.textContent = text;
   el.className = `status ${kind}`;
 }
 
-// ---------- host permissions (MV3 makes them user-grantable) ----------
-
-async function checkPerms() {
-  const has = await browser.permissions.contains({ origins: ORIGINS });
-  $("perm-card").hidden = has;
-  return has;
-}
-$("grant-perms").onclick = async () => {
-  await browser.permissions.request({ origins: ORIGINS });
-  await checkPerms();
-};
-
 // ---------- settings ----------
+
+let activeAiProvider = "google";
+const aiState = {
+  google: { key: "", model: "", models: null },
+  openai: { key: "", model: "", models: null },
+  anthropic: { key: "", model: "", models: null },
+};
 
 async function loadSettings() {
   const s = await call("settings:get");
-  for (const k of ["googleClientId", "googleClientSecret", "googleRedirectMode", "microsoftClientId", "microsoftTenant", "geminiApiKey", "briefTime", "todoDocUrl", "grokbotEmail", "canvasBaseUrl", "canvasToken", "grokbotWebhookUrl", "grokbotWebhookKey", "themeMode", "locationName", "locationLat", "locationLng"]) {
+  for (const k of ["googleClientId", "googleClientSecret", "googleRedirectMode", "microsoftClientId", "microsoftTenant", "briefTime", "todoDocUrl", "grokbotEmail", "canvasBaseUrl", "canvasToken", "grokbotWebhookUrl", "grokbotWebhookKey", "themeMode", "locationName", "locationLat", "locationLng"]) {
     $(k).value = s[k] ?? "";
   }
   document.documentElement.dataset.theme = resolveTheme(s);
@@ -35,9 +29,18 @@ async function loadSettings() {
   $("openOnStartup").checked = Boolean(s.openOnStartup);
   $("autoAddSuspenses").checked = Boolean(s.autoAddSuspenses);
   if ($("soundEnabled")) $("soundEnabled").checked = s.soundEnabled !== false;
-  if (s.geminiModel) {
-    $("geminiModel").innerHTML = `<option value="${s.geminiModel}">${s.geminiModel}</option>`;
+
+  for (const [pid, spec] of Object.entries(AI_PROVIDERS)) {
+    aiState[pid].key = s[spec.keyField] || "";
+    aiState[pid].model = s[spec.modelField] || "";
   }
+  activeAiProvider = AI_PROVIDERS[s.aiProvider] ? s.aiProvider : "google";
+  if ($("aiProvider")) $("aiProvider").value = activeAiProvider;
+  renderAiProvider(activeAiProvider);
+
+  const oauthWrap = $("oauth-clients-wrap");
+  if (oauthWrap) oauthWrap.open = !String(s.googleClientId || "").trim();
+
   const uris = await call("auth:redirectUris");
   $("uri-loopback").textContent = uris.loopback;
   $("uri-extension").textContent = uris.extension;
@@ -176,9 +179,6 @@ $("save-webhook").onclick = async () => {
       if (parsed.protocol !== "https:") {
         throw new Error("Webhook URL must use https://.");
       }
-      const origin = `${parsed.origin}/*`;
-      const granted = await browser.permissions.request({ origins: [origin] });
-      if (!granted) throw new Error(`Host permission denied for ${parsed.origin}`);
     }
     await call("settings:save", { patch: { grokbotWebhookUrl, grokbotWebhookKey } });
     status($("webhook-status"), "Saved", "ok");
@@ -187,39 +187,114 @@ $("save-webhook").onclick = async () => {
   }
 };
 
-// ---------- Gemini ----------
+// ---------- AI Provider ----------
+
+const AI_HELP = {
+  google: 'Key from <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a>. Free-tier prompts may be used by Google to improve its products.',
+  openai: 'Key from <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> (supports GPT-4o, GPT-4.1, GPT-5, and o-series reasoning models).',
+  anthropic: 'Key from <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a> (supports Claude Sonnet, Haiku, and Opus).',
+};
+
+function preferredAiModel(providerId, models, current) {
+  if (current && models.some((m) => m.id === current)) return current;
+  if (providerId === "openai") {
+    return (
+      models.find((m) => /^gpt-4\.1-mini$/i.test(m.id)) ||
+      models.find((m) => /^gpt-4o-mini$/i.test(m.id)) ||
+      models.find((m) => /^gpt-5-mini$/i.test(m.id)) ||
+      models.find((m) => /^gpt-4o$/i.test(m.id)) ||
+      models[0]
+    )?.id || "";
+  }
+  if (providerId === "anthropic") {
+    return (
+      models.find((m) => /claude.*sonnet/i.test(m.id)) ||
+      models.find((m) => /claude.*haiku/i.test(m.id)) ||
+      models[0]
+    )?.id || "";
+  }
+  return (models.find((m) => /flash/i.test(m.id) && !/lite|image|tts|live/i.test(m.id)) || models[0])?.id || "";
+}
+
+function stashCurrentAiInputs() {
+  const st = aiState[activeAiProvider];
+  if (!st) return;
+  if ($("aiApiKey")) st.key = $("aiApiKey").value.trim();
+  if ($("aiModel")) st.model = $("aiModel").value;
+}
+
+function renderAiProvider(providerId) {
+  const spec = AI_PROVIDERS[providerId] || AI_PROVIDERS.google;
+  const st = aiState[spec.id];
+  if ($("ai-provider-help")) $("ai-provider-help").innerHTML = AI_HELP[spec.id] || "";
+  if ($("aiApiKey")) {
+    $("aiApiKey").placeholder = spec.keyPlaceholder;
+    $("aiApiKey").value = st.key || "";
+  }
+  const select = $("aiModel");
+  if (!select) return;
+  if (Array.isArray(st.models) && st.models.length) {
+    select.innerHTML = st.models
+      .map((m) => {
+        const text = m.label && m.label !== m.id ? `${m.label} (${m.id})` : m.id;
+        return `<option value="${escapeHtml(m.id)}">${escapeHtml(text)}</option>`;
+      })
+      .join("");
+    const chosen = preferredAiModel(spec.id, st.models, st.model);
+    if (chosen) {
+      select.value = chosen;
+      st.model = chosen;
+    }
+  } else if (st.model) {
+    select.innerHTML = `<option value="${escapeHtml(st.model)}">${escapeHtml(st.model)}</option>`;
+  } else {
+    select.innerHTML = `<option value="">— load models —</option>`;
+  }
+}
+
+$("aiProvider").onchange = () => {
+  stashCurrentAiInputs();
+  activeAiProvider = AI_PROVIDERS[$("aiProvider").value] ? $("aiProvider").value : "google";
+  status($("ai-status"), "");
+  renderAiProvider(activeAiProvider);
+};
 
 $("load-models").onclick = async () => {
-  const key = $("geminiApiKey").value.trim();
-  status($("gemini-status"), "Loading models…");
+  stashCurrentAiInputs();
+  const spec = AI_PROVIDERS[activeAiProvider];
+  const key = aiState[spec.id].key;
+  status($("ai-status"), `Loading ${spec.name} models…`);
   try {
-    const models = await call("gemini:models", { key });
-    const current = $("geminiModel").value;
-    $("geminiModel").innerHTML = models
-      .map((m) => `<option value="${m.id}">${m.label} (${m.id})</option>`)
-      .join("");
-    const preferred = models.find((m) => m.id === current) || models.find((m) => /flash/.test(m.id) && !/lite|image|tts|live/.test(m.id));
-    if (preferred) $("geminiModel").value = preferred.id;
-    status($("gemini-status"), `${models.length} models available`, "ok");
+    const models = await call("ai:models", { provider: spec.id, key });
+    aiState[spec.id].models = models;
+    renderAiProvider(spec.id);
+    status($("ai-status"), `${models.length} models available`, "ok");
   } catch (e) {
-    status($("gemini-status"), e.message, "err");
+    status($("ai-status"), e.message, "err");
   }
 };
 
-$("save-gemini").onclick = async () => {
-  await call("settings:save", {
-    patch: { geminiApiKey: $("geminiApiKey").value.trim(), geminiModel: $("geminiModel").value },
-  });
-  status($("gemini-status"), "Saved", "ok");
+$("save-ai").onclick = async () => {
+  stashCurrentAiInputs();
+  const patch = { aiProvider: activeAiProvider };
+  for (const [pid, spec] of Object.entries(AI_PROVIDERS)) {
+    patch[spec.keyField] = aiState[pid].key;
+    patch[spec.modelField] = aiState[pid].model;
+  }
+  await call("settings:save", { patch });
+  status($("ai-status"), `Saved (${AI_PROVIDERS[activeAiProvider].name})`, "ok");
 };
 
-$("test-gemini").onclick = async () => {
-  status($("gemini-status"), "Testing…");
+$("test-ai").onclick = async () => {
+  stashCurrentAiInputs();
+  const spec = AI_PROVIDERS[activeAiProvider];
+  const { key, model } = aiState[spec.id];
+  status($("ai-status"), `Testing ${spec.name}…`);
   try {
-    const text = await call("gemini:test");
-    status($("gemini-status"), text.trim(), "ok");
+    const text = await call("ai:test", { provider: spec.id, key, model });
+    status($("ai-status"), text.trim(), "ok");
   } catch (e) {
-    status($("gemini-status"), e.message, "err");
+    status($("ai-status"), e.message, "err");
   }
 };
 
@@ -237,17 +312,9 @@ $("save-canvas").onclick = async () => {
     const rawUrl = $("canvasBaseUrl").value.trim();
     const token = $("canvasToken").value.trim();
     const origin = rawUrl ? canvasOrigin(rawUrl) : "";
-    if (origin) {
-      $("canvasBaseUrl").value = origin;
-      // Call permissions.request synchronously in the click handler before any await.
-      const ok = await browser.permissions.request({ origins: [`${origin}/*`] });
-      if (!ok) {
-        status($("canvas-status"), "Permission denied for Canvas host", "err");
-        return;
-      }
-    }
+    if (origin) $("canvasBaseUrl").value = origin;
     await call("settings:save", { patch: { canvasBaseUrl: origin, canvasToken: token } });
-    status($("canvas-status"), origin ? (token ? "Saved (token)" : "Saved (browser session)") : "Cleared", "ok");
+    status($("canvas-status"), origin ? (token ? "Saved (token)" : "Saved (Canvas session)") : "Cleared", "ok");
   } catch (e) {
     status($("canvas-status"), e.message, "err");
   }
@@ -259,8 +326,6 @@ $("test-canvas").onclick = async () => {
     const origin = canvasOrigin($("canvasBaseUrl").value);
     const token = $("canvasToken").value.trim();
     if (!origin) throw new Error("Enter your Canvas URL first");
-    const ok = await browser.permissions.request({ origins: [`${origin}/*`] });
-    if (!ok) throw new Error("Host permission denied for Canvas");
     const res = await call("canvas:test", { baseUrl: origin, token });
     status($("canvas-status"), `Connected as ${res.userName} · ${res.courseCount} active courses`, "ok");
   } catch (e) {
@@ -268,23 +333,19 @@ $("test-canvas").onclick = async () => {
   }
 };
 
-if (window.__MORNING_BRIEF_MACOS__) {
-  const signinBtn = $("signin-canvas");
-  if (signinBtn) {
-    signinBtn.hidden = false;
-    signinBtn.onclick = async () => {
-      try {
-        const origin = canvasOrigin($("canvasBaseUrl").value);
-        if (!origin) throw new Error("Enter your Canvas URL first");
-        $("canvasBaseUrl").value = origin;
-        status($("canvas-status"), "Opening Canvas sign-in window…");
-        await browser.identity.openCanvasLogin(origin);
-        status($("canvas-status"), "Canvas sign-in window closed — click Test to verify");
-      } catch (e) {
-        status($("canvas-status"), e.message, "err");
-      }
-    };
-  }
+if ($("signin-canvas")) {
+  $("signin-canvas").onclick = async () => {
+    try {
+      const origin = canvasOrigin($("canvasBaseUrl").value);
+      if (!origin) throw new Error("Enter your Canvas URL first");
+      $("canvasBaseUrl").value = origin;
+      status($("canvas-status"), "Opening Canvas sign-in window…");
+      await browser.identity.openCanvasLogin(origin);
+      status($("canvas-status"), "Canvas sign-in window closed — click Test to verify");
+    } catch (e) {
+      status($("canvas-status"), e.message, "err");
+    }
+  };
 }
 
 // ---------- accounts ----------
@@ -382,7 +443,6 @@ $("add-google").onclick = async () => {
   const btn = $("add-google");
   btn.disabled = true;
   try {
-    if (!(await checkPerms())) throw new Error("Grant network access first (top of page).");
     await call("accounts:addGoogle", {});
     await renderAccounts();
     await renderCalendars().catch(() => {});
@@ -397,76 +457,11 @@ $("add-microsoft").onclick = async () => {
   const btn = $("add-microsoft");
   btn.disabled = true;
   try {
-    if (!(await checkPerms())) throw new Error("Grant network access first (top of page).");
     await call("accounts:addMicrosoft", {});
     await renderAccounts();
     await renderCalendars().catch(() => {});
   } catch (e) {
     alert(e.message);
-  } finally {
-    btn.disabled = false;
-  }
-};
-
-// ---------- desktop login sync ----------
-
-async function renderSyncCard() {
-  const card = $("sync-card");
-  if (!card) return;
-  try {
-    const { desktopSyncStatus, extensionSyncMeta } = await call("desktop:status");
-    card.hidden = false;
-    if (window.__MORNING_BRIEF_MACOS__) {
-      $("sync-card-title").textContent = "Synced from Zen Extension";
-      $("sync-card-desc").textContent =
-        "Logins, OAuth tokens, Canvas sessions, and settings sync automatically from the Morning Brief extension in Zen Browser.";
-      $("sync-desktop-now").hidden = true;
-      if (extensionSyncMeta?.lastSyncedAt) {
-        const when = new Date(extensionSyncMeta.lastSyncedAt).toLocaleString();
-        const accts = extensionSyncMeta.accountCount ?? 0;
-        const cookies = extensionSyncMeta.canvasCookieCount ?? 0;
-        const cookiePart = cookies ? ` · ${cookies} Canvas cookie(s)` : "";
-        status($("sync-desktop-status"), `Last synced ${when} · ${accts} account(s)${cookiePart}`, "ok");
-      } else {
-        status(
-          $("sync-desktop-status"),
-          "Waiting for first sync from Zen — reload the extension in Zen or click “Sync logins to Mac App” there."
-        );
-      }
-      return;
-    }
-
-    $("options-subtitle").textContent = "Login & sync companion for Morning Brief.app";
-    $("sync-card-title").textContent = "Mac App Login Sync";
-    $("sync-card-desc").textContent =
-      "Connected accounts, Canvas browser sessions, and settings sync automatically to Morning Brief.app (even when it is closed).";
-    $("sync-desktop-now").hidden = false;
-
-    if (desktopSyncStatus?.ok) {
-      const when = new Date(desktopSyncStatus.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      const accts = desktopSyncStatus.accounts ?? 0;
-      const cookies = desktopSyncStatus.canvasCookies ?? 0;
-      const cookiePart = cookies ? ` · ${cookies} Canvas cookie(s)` : "";
-      status($("sync-desktop-status"), `Synced at ${when} · ${accts} account(s)${cookiePart}`, "ok");
-    } else if (desktopSyncStatus?.error) {
-      status($("sync-desktop-status"), `Sync error: ${desktopSyncStatus.error}`, "err");
-    } else {
-      status($("sync-desktop-status"), "Not synced yet — click “Sync logins to Mac App” after installing Morning Brief.app.");
-    }
-  } catch {
-    // ignore if status handler unavailable
-  }
-}
-
-$("sync-desktop-now").onclick = async () => {
-  const btn = $("sync-desktop-now");
-  btn.disabled = true;
-  status($("sync-desktop-status"), "Syncing to Morning Brief.app…");
-  try {
-    await call("desktop:syncNow");
-    await renderSyncCard();
-  } catch (e) {
-    status($("sync-desktop-status"), e.message, "err");
   } finally {
     btn.disabled = false;
   }
@@ -488,10 +483,12 @@ async function renderCalendars({ refresh = false } = {}) {
     res = await call("calendars:list", { refresh });
   } catch {
     card.hidden = true;
+    refreshSectionNav();
     return;
   }
 
   card.hidden = false;
+  refreshSectionNav();
   const groups = res?.accounts || [];
   const saveBtn = $("save-calendars");
   if (!groups.length) {
@@ -569,22 +566,52 @@ if ($("save-calendars")) {
   };
 }
 
-// ---------- boot ----------
+// ---------- section rail ----------
 
-if (window.__MORNING_BRIEF_MACOS__) {
-  const manualWrap = $("manual-auth-wrap");
-  if (manualWrap) manualWrap.open = false;
-  const manualSummary = $("manual-auth-summary");
-  if (manualSummary) manualSummary.textContent = "Manual account & OAuth overrides (synced from Zen)";
-  const previewBtn = $("preview-sound");
-  if (previewBtn) {
-    previewBtn.hidden = false;
-    previewBtn.onclick = () => browser.runtime?.playSound?.("open", { force: true }).catch(() => {});
-  }
+let refreshSectionNav = () => {};
+
+function initSectionNav() {
+  const nav = $("section-nav");
+  if (!nav) return;
+  const entries = [...nav.querySelectorAll('a[href^="#"]')]
+    .map((link) => ({ link, section: document.getElementById(link.getAttribute("href").slice(1)) }))
+    .filter((x) => x.section);
+  if (!entries.length) return;
+
+  const sync = () => {
+    const visible = entries.filter(({ link, section }) => {
+      link.hidden = section.hidden;
+      return !section.hidden;
+    });
+    if (!visible.length) return;
+    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+    let current = visible[0];
+    if (atBottom) {
+      current = visible[visible.length - 1];
+    } else {
+      for (const item of visible) {
+        if (item.section.getBoundingClientRect().top <= 120) current = item;
+      }
+    }
+    for (const { link } of entries) {
+      link.classList.toggle("is-active", link === current.link);
+    }
+  };
+
+  refreshSectionNav = sync;
+  window.addEventListener("scroll", sync, { passive: true });
+  window.addEventListener("resize", sync, { passive: true });
+  sync();
 }
 
-await checkPerms();
-await renderSyncCard();
+// ---------- boot ----------
+
+if ($("preview-sound")) {
+  $("preview-sound").onclick = () => browser.runtime?.playSound?.("open", { force: true }).catch(() => {});
+}
+
+initSectionNav();
 await loadSettings();
 await renderAccounts();
 await renderCalendars();
+refreshSectionNav();

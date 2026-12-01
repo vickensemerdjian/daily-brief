@@ -50,14 +50,10 @@ swiftc -O \
   -o "$MACOS_BIN_DIR/MorningBrief" \
   "$MACOS_DIR/Sources/"*.swift
 
-echo "==> Copying Info.plist, native messaging wrapper, and web assets"
+echo "==> Copying Info.plist and web assets"
 cp "$MACOS_DIR/Info.plist" "$CONTENTS_DIR/Info.plist"
-cp "$MACOS_DIR/Resources/morning-brief-native-host" "$RESOURCES_DIR/morning-brief-native-host"
-chmod +x "$RESOURCES_DIR/morning-brief-native-host"
-cp "$ROOT_DIR/manifest.json" "$WEB_RES_DIR/manifest.json"
 cp -R "$ROOT_DIR/icons" "$WEB_RES_DIR/icons"
 cp -R "$ROOT_DIR/src" "$WEB_RES_DIR/src"
-rm -rf "$WEB_RES_DIR/src/ext-background.js" "$WEB_RES_DIR/src/ext-popup"
 cp -R "$MACOS_DIR/web" "$WEB_RES_DIR/macos/web"
 
 echo "==> Optimizing bundled artwork"
@@ -78,21 +74,5 @@ if $RUN_INSTALL; then
   echo "==> Installing to $DEST"
   rm -rf "$DEST"
   ditto "$APP_BUNDLE" "$DEST"
-  HOST_LAUNCHER="$DEST/Contents/Resources/morning-brief-native-host"
-  for host_dir in \
-    "$HOME/Library/Application Support/Mozilla/NativeMessagingHosts" \
-    "$HOME/Library/Application Support/zen/NativeMessagingHosts"
-  do
-    mkdir -p "$host_dir"
-    cat > "$host_dir/com.morningbrief.sync.json" <<EOF
-{
-  "name": "com.morningbrief.sync",
-  "description": "Morning Brief desktop login and settings sync host",
-  "path": "$HOST_LAUNCHER",
-  "type": "stdio",
-  "allowed_extensions": ["morning-brief@zen.local"]
-}
-EOF
-  done
   echo "==> Installed: $DEST"
 fi

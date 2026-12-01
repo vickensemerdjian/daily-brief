@@ -1,20 +1,20 @@
 # Morning Brief: Agent Guide
 
-A Firefox WebExtension (Manifest V3) for the **Zen browser** that recreates **Dia's Morning Brief**. Full plan: [docs/BLUEPRINT.md](docs/BLUEPRINT.md). Setup and loading: [README.md](README.md).
+A standalone desktop app for **macOS** (`Morning Brief.app`, Swift `AppKit` + `WKWebView`) and **Windows** (`windows/`, Python + `pywebview` / Edge WebView2) with plain ES modules that recreates **Dia's Morning Brief**. Full background context: [docs/BLUEPRINT.md](docs/BLUEPRINT.md). Setup and building: [README.md](README.md).
 
 ## Locked-in decisions (don't change without asking the user)
-- **Accounts:** 2 personal Gmail accounts with full actions (archive, mark read, RSVP, tasks). The user accepts the weekly re-consent required by Google's Testing mode.
+- **Accounts:** personal Gmail accounts with full actions (archive, mark read, RSVP, tasks). Weekly re-consent required by Google's Testing mode is accepted.
 - **Outlook (work/school M365):** deferred / optional **read-only mail**. Managed tenants require organization IT admin consent; never build workarounds to that.
 - **No Slack.**
-- **AI:** free-tier Gemini API key (no billing). The user accepts the training-data trade-off. Stay within free-tier rate limits: batch calls, cache by content hash, back off on 429.
-- **Schedule:** brief generated daily at **06:00 America/Denver**, with catch-up on wake or startup.
+- **AI:** bring-your-own API key (**Google Gemini**, **OpenAI**, or **Anthropic**). Stay within rate limits: batch calls, cache by content hash, back off on 429/503/529.
+- **Schedule:** brief generated daily at **06:00 America/Denver** (configurable), with catch-up on wake or startup.
 
 ## Tech constraints
-- **No build step.** Node isn't installed on the user's Mac. Use plain ES modules loaded directly by Zen, and don't add npm, bundlers, or TypeScript unless the user asks.
-- Use the `browser.*` namespace (Firefox) with Promises.
-- Secrets (OAuth client ID/secret, Gemini key) are entered on the Options page and stored in `storage.local`. Never hard-code them.
+- **No Node/frontend build step.** Use plain ES modules served inside `WKWebView` / Edge WebView2 (plus Swift Command Line Tools via `macos/build.sh` or Python `windows/morning_brief.py`), and don't add npm, bundlers, or TypeScript unless the user asks.
+- Keep `browser.*` Promises wired through `macos/web/browser-shim.js` and `windows/mb/shim.js`.
+- Secrets (OAuth client ID/secret, AI API keys, Canvas tokens, webhook keys) are entered in Settings and stored in `~/Library/Application Support/Morning Brief/storage.json` (`0600`) on macOS or `%LOCALAPPDATA%\Morning Brief\storage.json` on Windows. Never hard-code them.
 - UI pages talk to the background through `src/lib/messaging.js` → the `handlers` map in `src/background.js`.
-- Provider adapters must convert API data into the shared model (`MailThread`, `CalendarEvent`, `Task`, `DocRef`, `Person`) so that Outlook can plug in later.
+- Provider adapters must convert API data into the shared model (`MailThread`, `CalendarEvent`, `Task`, `DocRef`, `Person`) so providers plug in cleanly.
 - Syntax check without Node: `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m <file>`. A `ReferenceError: browser` means the syntax is OK.
 
 ## Phase status

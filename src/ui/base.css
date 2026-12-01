@@ -1,37 +1,70 @@
 :root {
-  --bg: #f6f4ef;
+  color-scheme: light dark;
+  --bg: #f9f8f6;
   --card: #ffffff;
+  --spot: #f2f1ed;
   --text: #1f1d2b;
   --muted: #6b6878;
-  --border: #e6e2d9;
-  --accent: #ff7a59;
-  --accent-ink: #ffffff;
+  --border: #e6e3da;
+  --accent: #e8d88e;
+  --accent-hover: #dec972;
+  --accent-ink: #1f1d2b;
+  --accent-fg: #7d6319;
+  --accent-check: #b5972e;
   --ok: #2f9e6b;
   --warn: #d9822b;
-  --danger: #e5484d;
+  --danger: #d9383a;
   --radius: 14px;
-  color-scheme: light dark;
+  --serif: "Newsreader", "Georgia", "Times New Roman", serif;
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #17161d;
-  --card: #211f2a;
-  --text: #eceaf3;
-  --muted: #9a97a8;
-  --border: #2f2c3a;
-}
+
 :root[data-theme="light"] {
   color-scheme: light;
+  --bg: #f9f8f6;
+  --card: #ffffff;
+  --spot: #f2f1ed;
+  --text: #1f1d2b;
+  --muted: #6b6878;
+  --border: #e6e3da;
+  --accent: #e8d88e;
+  --accent-hover: #dec972;
+  --accent-ink: #1f1d2b;
+  --accent-fg: #7d6319;
+  --accent-check: #b5972e;
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131315;
+  --card: #1c1c20;
+  --spot: #212126;
+  --text: #f0eee9;
+  --muted: #96949e;
+  --border: rgba(255, 255, 255, 0.08);
+  --accent: #d8c674;
+  --accent-hover: #cbb65c;
+  --accent-ink: #171513;
+  --accent-fg: #d8c674;
+  --accent-check: #c4b05a;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17161d;
-    --card: #211f2a;
-    --text: #eceaf3;
-    --muted: #9a97a8;
-    --border: #2f2c3a;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #131315;
+    --card: #1c1c20;
+    --spot: #212126;
+    --text: #f0eee9;
+    --muted: #96949e;
+    --border: rgba(255, 255, 255, 0.08);
+    --accent: #d8c674;
+    --accent-hover: #cbb65c;
+    --accent-ink: #171513;
+    --accent-fg: #d8c674;
+    --accent-check: #c4b05a;
   }
 }
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -56,7 +89,17 @@ button, .btn {
   border-radius: 9px;
   cursor: pointer;
 }
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--accent-fg) 26%, transparent);
+  font-weight: 550;
+}
+button.primary:hover { background: var(--accent-hover); }
+:root[data-theme="dark"] button.primary { border-color: transparent; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) button.primary { border-color: transparent; }
+}
 button.danger { color: var(--danger); }
 button:disabled { opacity: 0.5; cursor: default; }
 input, select {
@@ -68,6 +111,12 @@ input, select {
   background: var(--bg);
   color: var(--text);
 }
+input:focus, select:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent-fg) 60%, var(--border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-fg) 15%, transparent);
+}
+input[type="checkbox"] { accent-color: var(--accent-check); }
 code {
   font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
   background: var(--bg);

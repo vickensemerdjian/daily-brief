@@ -11,27 +11,27 @@ const ARTWORKS = [
   {
     src: "art/chase-autumn.jpg",
     credit: "Gathering Autumn Flowers, William Merritt Chase, 1894/1895.<br />oil on canvas",
-    dark: { bg: "#141312", card: "#1c1b19", spot: "#22201e", border: "rgba(255, 255, 255, 0.08)", accent: "#e0915c" },
+    dark: { bg: "#141312", card: "#1c1b19", spot: "#22201e", border: "rgba(255, 255, 255, 0.08)" },
   },
   {
     src: "art/monet-poppies.jpg",
     credit: "The Poppy Field near Argenteuil, Claude Monet, 1873.<br />oil on canvas",
-    dark: { bg: "#141314", card: "#1c1a1c", spot: "#221f22", border: "rgba(255, 255, 255, 0.08)", accent: "#e37b68" },
+    dark: { bg: "#141314", card: "#1c1a1c", spot: "#221f22", border: "rgba(255, 255, 255, 0.08)" },
   },
   {
     src: "art/pissarro-charing.jpg",
     credit: "Charing Cross Bridge, London, Camille Pissarro, 1890.<br />oil on canvas",
-    dark: { bg: "#121315", card: "#1a1c20", spot: "#202227", border: "rgba(255, 255, 255, 0.08)", accent: "#8cb4d4" },
+    dark: { bg: "#121315", card: "#1a1c20", spot: "#202227", border: "rgba(255, 255, 255, 0.08)" },
   },
   {
     src: "art/pissarro-orchard.jpg",
     credit: "The Orchard, Camille Pissarro, 1872.<br />oil on canvas",
-    dark: { bg: "#131413", card: "#1b1d1b", spot: "#212321", border: "rgba(255, 255, 255, 0.08)", accent: "#a6c48a" },
+    dark: { bg: "#131413", card: "#1b1d1b", spot: "#212321", border: "rgba(255, 255, 255, 0.08)" },
   },
   {
     src: "art/chase-shinnecock.jpg",
     credit: "Gathering Flowers, Shinnecock, Long Island, William Merritt Chase, c. 1897.<br />oil on canvas",
-    dark: { bg: "#121315", card: "#1a1c1f", spot: "#202226", border: "rgba(255, 255, 255, 0.08)", accent: "#86b6d8" },
+    dark: { bg: "#121315", card: "#1a1c1f", spot: "#202226", border: "rgba(255, 255, 255, 0.08)" },
   },
 ];
 let artIndex = Math.floor(Date.now() / DAY) % ARTWORKS.length;
@@ -64,7 +64,6 @@ function applyArtwork(viewDate, { animate = false } = {}) {
     s.setProperty("--dark-card", art.dark.card);
     s.setProperty("--dark-spot", art.dark.spot);
     s.setProperty("--dark-border", art.dark.border);
-    s.setProperty("--dark-accent", art.dark.accent);
   }
   const img = $("hero-img");
   $("art-credit").innerHTML = art.credit;
@@ -1042,7 +1041,7 @@ async function render(prefetchedBrief = null) {
 
   const warn = $("ai-warn");
   const warnParts = [];
-  if (brief.aiError) warnParts.push(`Gemini note: ${brief.aiError} (showing fallback triage)`);
+  if (brief.aiError) warnParts.push(`AI note: ${brief.aiError} (showing fallback triage)`);
   if (brief.grokBot?.lastError && brief.grokBot?.lastSentDate !== brief.dateKey) {
     warnParts.push(`Brief email failed: ${brief.grokBot.lastError}`);
   }
@@ -1072,7 +1071,7 @@ async function triggerRebuild() {
   const btns = [$("rebuild"), $("empty-rebuild")].filter(Boolean);
   for (const b of btns) b.disabled = true;
   $("ai-warn").hidden = true;
-  $("shape").textContent = "Syncing & triaging with Gemini…";
+  $("shape").textContent = "Syncing & triaging with AI…";
   try {
     selectedDateKey = null;
     await call("brief:rebuild");
@@ -1214,11 +1213,6 @@ document.addEventListener("click", async (e) => {
       if (!grokbotWebhookUrl) throw new Error("Configure the Grok Bot Webhook URL in Settings first.");
       const parsed = new URL(grokbotWebhookUrl);
       if (parsed.protocol !== "https:") throw new Error("Webhook URL must use https://.");
-      const origin = `${parsed.origin}/*`;
-      if (!(await browser.permissions.contains({ origins: [origin] }))) {
-        const granted = await browser.permissions.request({ origins: [origin] });
-        if (!granted) throw new Error(`Permission denied for ${parsed.origin}`);
-      }
       await call("grokbot:triggerAction", { action });
       webhookBtn.textContent = "Sent ✓";
     } catch (err) {

@@ -2,7 +2,7 @@
 // Scans Det 105 / military suspense emails, extracts concrete deadlines with Gemini
 // (cached by thread content hash in storage.local), and adds them to Google Calendar.
 
-import { generate } from "./gemini.js";
+import { generate } from "./llm.js";
 import { searchThreads, fetchThreadText } from "../providers/google/gmail.js";
 import { createCalendarEvent } from "../providers/google/actions.js";
 import { hashString, isAutomatedBriefThread, mapLimit, startOfDay, DAY } from "../lib/util.js";

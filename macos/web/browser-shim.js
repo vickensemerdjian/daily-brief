@@ -39,7 +39,6 @@
   const onAlarmEvent = makeEvent();
   const onActionClickedEvent = makeEvent();
   const onStorageChangedEvent = makeEvent();
-  const onExtensionSyncEvent = makeEvent();
 
   window.__mbDispatchMessage = async (msgJson) => {
     const msg = JSON.parse(msgJson);
@@ -77,9 +76,7 @@
           ? onStartupEvent.listeners
           : kind === "actionClicked"
             ? onActionClickedEvent.listeners
-            : kind === "extensionSync"
-              ? onExtensionSyncEvent.listeners
-              : null;
+            : null;
     if (!set) return;
     for (const listener of set) {
       await (payload !== undefined ? listener(payload) : listener());
@@ -287,7 +284,7 @@
     },
     runtime: {
       getManifest() {
-        return cfg.manifest || {};
+        return { name: "Morning Brief", version: "0.1.0" };
       },
       async getPlatformInfo() {
         return { os: "mac", arch: "arm64", nacl_arch: "arm64" };
@@ -316,7 +313,6 @@
       onMessage: onMessageEvent.api,
       onInstalled: onInstalledEvent.api,
       onStartup: onStartupEvent.api,
-      onExtensionSync: onExtensionSyncEvent.api,
     },
   };
 

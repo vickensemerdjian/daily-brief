@@ -1,7 +1,7 @@
 // Canvas coursework preparation: caches syllabus grading breakdowns by content hash
 // in IndexedDB and ranks upcoming/missing assignments by grade impact and urgency.
 
-import { generate } from "./gemini.js";
+import { generate } from "./llm.js";
 import * as db from "../model/db.js";
 import { DAY } from "../lib/util.js";
 

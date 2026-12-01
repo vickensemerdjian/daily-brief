@@ -89,7 +89,8 @@ final class WebWindowController: NSWindowController, NSWindowDelegate, WKNavigat
         }
         self.webView = wv
 
-        let styleMask: NSWindow.StyleMask = role == .brief
+        let seamlessChrome = (role == .brief || role == .settings)
+        let styleMask: NSWindow.StyleMask = seamlessChrome
             ? [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             : [.titled, .closable, .miniaturizable, .resizable]
 
@@ -101,7 +102,7 @@ final class WebWindowController: NSWindowController, NSWindowDelegate, WKNavigat
         )
         win.title = role.defaultTitle
         win.minSize = role.minSize
-        if role == .brief {
+        if seamlessChrome {
             win.titlebarAppearsTransparent = true
             win.titleVisibility = .hidden
         }
@@ -242,12 +243,10 @@ final class WebWindowController: NSWindowController, NSWindowDelegate, WKNavigat
             win.appearance = NSAppearance(named: .darkAqua)
             bgColor = role == .brief
                 ? NSColor(srgbRed: 0x14 / 255.0, green: 0x13 / 255.0, blue: 0x12 / 255.0, alpha: 1.0)
-                : NSColor(srgbRed: 0x17 / 255.0, green: 0x16 / 255.0, blue: 0x1d / 255.0, alpha: 1.0)
+                : NSColor(srgbRed: 0x13 / 255.0, green: 0x13 / 255.0, blue: 0x15 / 255.0, alpha: 1.0)
         case "light":
             win.appearance = NSAppearance(named: .aqua)
-            bgColor = role == .brief
-                ? NSColor(srgbRed: 0xf9 / 255.0, green: 0xf8 / 255.0, blue: 0xf6 / 255.0, alpha: 1.0)
-                : NSColor(srgbRed: 0xf6 / 255.0, green: 0xf4 / 255.0, blue: 0xef / 255.0, alpha: 1.0)
+            bgColor = NSColor(srgbRed: 0xf9 / 255.0, green: 0xf8 / 255.0, blue: 0xf6 / 255.0, alpha: 1.0)
         default:
             win.appearance = nil
             bgColor = NSColor.windowBackgroundColor

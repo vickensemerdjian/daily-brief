@@ -4,7 +4,11 @@
   --card: #ffffff;
   --spot: #f2f1ed;
   --border: #e6e3da;
-  --accent: #c96b3b;
+  --accent: #e8d88e;
+  --accent-hover: #dec972;
+  --accent-ink: #1f1d2b;
+  --accent-fg: #7d6319;
+  --accent-check: #b5972e;
   --serif: "Newsreader", "Georgia", "Times New Roman", serif;
 }
 :root[data-theme="dark"] {
@@ -15,7 +19,11 @@
   --text: #f0eee9;
   --muted: #96949e;
   --border: var(--dark-border, rgba(255, 255, 255, 0.08));
-  --accent: var(--dark-accent, #e08a58);
+  --accent: #d8c674;
+  --accent-hover: #cbb65c;
+  --accent-ink: #171513;
+  --accent-fg: #d8c674;
+  --accent-check: #c4b05a;
 }
 :root[data-theme="dark"] .hero-art {
   background: transparent;
@@ -43,16 +51,24 @@
   --text: #1f1d2b;
   --muted: #6b6878;
   --border: #e6e3da;
-  --accent: #c96b3b;
+  --accent: #e8d88e;
+  --accent-hover: #dec972;
+  --accent-ink: #1f1d2b;
+  --accent-fg: #7d6319;
+  --accent-check: #b5972e;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #151419;
     --card: #1c1b22;
     --spot: #222029;
     --border: #2c2935;
-    --accent: #e08a58;
+    --accent: #d8c674;
+    --accent-hover: #cbb65c;
+    --accent-ink: #171513;
+    --accent-fg: #d8c674;
+    --accent-check: #c4b05a;
   }
   .hero-art img {
     filter: brightness(0.92);
@@ -231,8 +247,11 @@ body.brief-switched .foot {
   cursor: pointer;
 }
 .date-picker:hover,
-.date-picker:focus {
+.date-picker:focus,
+.date-picker:focus-visible {
   background: var(--spot);
+  border-color: transparent;
+  box-shadow: none;
   color: var(--text);
   outline: none;
 }
@@ -254,6 +273,12 @@ body.brief-switched .foot {
 .ghost:hover {
   background: var(--spot);
   color: var(--text);
+}
+.ghost.icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  text-decoration: none;
 }
 
 .dome-wrap {
@@ -627,7 +652,7 @@ body.brief-switched .foot {
 .unread .item-title { font-weight: 700; }
 .unread .item-title::before {
   content: "●";
-  color: var(--accent);
+  color: var(--accent-fg);
   margin-right: 6px;
   font-size: 9px;
   vertical-align: middle;
@@ -637,7 +662,7 @@ body.brief-switched .foot {
   width: 17px;
   height: 17px;
   margin: 3px 0 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-check);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -656,13 +681,35 @@ li.checked .item-sub { opacity: 0.55; }
   font-size: 12px;
   padding: 2px 9px;
   border-radius: 99px;
-  background: color-mix(in srgb, var(--accent) 14%, var(--card));
-  color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 32%, var(--card));
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent-fg) 28%, transparent);
   text-decoration: none;
   font-weight: 550;
 }
-.join-btn:hover { background: var(--accent); color: var(--accent-ink); }
+.join-btn:hover { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+:root[data-theme="dark"] .join-btn {
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+:root[data-theme="dark"] .join-btn:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .join-btn {
+    background: color-mix(in srgb, var(--accent) 16%, var(--card));
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+  :root:not([data-theme="light"]) .join-btn:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: transparent;
+  }
+}
 
 .acct-dot { display: inline-block; width: 7px; height: 7px; border-radius: 99px; flex-shrink: 0; opacity: 0.85; }
 .acct-pill {
@@ -820,7 +867,7 @@ li.checked .item-sub { opacity: 0.55; }
   color: var(--text);
   text-decoration: none;
 }
-.course-chip:hover { border-color: var(--accent); }
+.course-chip:hover { border-color: var(--accent-fg); }
 .course-chip .score { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .foot {

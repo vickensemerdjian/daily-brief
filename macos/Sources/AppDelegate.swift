@@ -18,7 +18,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
     private var inspectorController: WebWindowController?
     private var canvasController: CanvasAuthWindowController?
     private var launchAtLoginMenuItem: NSMenuItem?
-    private var syncObserver: NSObjectProtocol?
     private var lastKnownTheme: String
 
     private(set) var uiErrors: [String] = []
@@ -34,10 +33,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
         self.oauthServer = OAuthLoopbackServer()
         try self.oauthServer.start(preferredPort: 48124)
 
-        let manifestURL = webRootURL.appendingPathComponent("manifest.json")
-        let manifestData = try Data(contentsOf: manifestURL)
-        let manifest = try JSONSerialization.jsonObject(with: manifestData)
-
         let shimURL = webRootURL.appendingPathComponent("macos/web/browser-shim.js")
         let shimSource = try String(contentsOf: shimURL, encoding: .utf8)
 
@@ -51,7 +46,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
             appOrigin: self.staticServer.origin,
             oauthLoopbackUrl: self.oauthServer.loopbackCallbackURL,
             oauthLocalhostUrl: self.oauthServer.localhostCallbackURL,
-            manifest: manifest,
             shimSource: shimSource,
             initialTheme: initialTheme,
             bridge: tempBridge
@@ -80,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
     static func resolveWebRootURL() -> URL {
         if let resURL = Bundle.main.resourceURL {
             let bundled = resURL.appendingPathComponent("web", isDirectory: true)
-            if FileManager.default.fileExists(atPath: bundled.appendingPathComponent("manifest.json").path) {
+            if FileManager.default.fileExists(atPath: bundled.appendingPathComponent("src/newtab/newtab.html").path) {
                 return bundled
             }
         }
@@ -107,19 +101,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
     // MARK: - NSApplicationDelegate
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let launcherPath = Bundle.main.resourceURL?.appendingPathComponent("morning-brief-native-host").path {
-            NativeHost.installManifests(launcherPath: launcherPath)
-        }
-        syncObserver = DistributedNotificationCenter.default().addObserver(
-            forName: NativeHost.syncNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                await self?.handleExtensionSync()
-            }
-        }
-
         buildMainMenu()
         alarmManager.start()
         briefController.loadInitialPage()
@@ -128,10 +109,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                _ = await NativeHost.importCanvasCookies(
-                    from: self.storageManager.directoryURL,
-                    into: WKWebsiteDataStore.default().httpCookieStore
-                )
                 try await self.briefController.waitUntilBackgroundReady()
                 if self.storageManager.isFirstRun {
                     await self.briefController.dispatchLifecycle("installed", payloadJson: "{\"reason\":\"install\"}")
@@ -146,10 +123,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        if let syncObserver {
-            DistributedNotificationCenter.default().removeObserver(syncObserver)
-            self.syncObserver = nil
-        }
         alarmManager.stop()
         oauthServer.stop()
         staticServer.stop()
@@ -162,19 +135,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
-    }
-
-    private func handleExtensionSync() async {
-        storageManager.reloadFromDisk()
-        _ = await NativeHost.importCanvasCookies(
-            from: storageManager.directoryURL,
-            into: WKWebsiteDataStore.default().httpCookieStore
-        )
-        await briefController.dispatchLifecycle("extensionSync")
-        await briefController.refreshInPlace()
-        if settingsController?.window?.isVisible == true {
-            settingsController?.reloadPage()
-        }
     }
 
     // MARK: - NativeBridgeDelegate

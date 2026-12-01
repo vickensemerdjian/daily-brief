@@ -6,8 +6,13 @@ export const DEFAULT_SETTINGS = {
   googleRedirectMode: "loopback", // "loopback" (Desktop client) | "extension" (Web client)
   microsoftClientId: "",
   microsoftTenant: "common", // "common" | "organizations" | "consumers" | tenant ID
+  aiProvider: "google", // "google" | "openai" | "anthropic"
   geminiApiKey: "",
   geminiModel: "",
+  openaiApiKey: "",
+  openaiModel: "",
+  anthropicApiKey: "",
+  anthropicModel: "",
   briefTime: "06:00",
   autoBuildEnabled: true,
   openOnStartup: false,

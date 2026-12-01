@@ -259,127 +259,35 @@ enum SmokeTest {
                 }
             }
 
-            // 10. Native Messaging host syncs login settings, accounts, and Canvas cookies while preserving desktop settings
-            try await check("Native Messaging host syncs logins & cookies while preserving desktop settings") {
-                let executableURL: URL
-                if let launcher = Bundle.main.resourceURL?.appendingPathComponent("morning-brief-native-host"),
-                   FileManager.default.isExecutableFile(atPath: launcher.path) {
-                    executableURL = launcher
-                } else {
-                    executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+            // 10. Standalone Settings UI serves accounts, OAuth, Canvas sign-in, and omits extension sync/perms
+            try await check("Standalone Settings UI & accounts:list work without extension or manifest.json") {
+                let json = try await app.briefController.evaluateAsync("""
+                    const [acctRes, optionsHtml] = await Promise.all([
+                      browser.runtime.sendMessage({ type: "accounts:list" }),
+                      fetch("/src/options/options.html").then((r) => r.text()),
+                    ]);
+                    return JSON.stringify({ acctRes, optionsHtml });
+                """) as? String
+                let manifestStatus = try rawHTTPStatus(port: app.staticServer.port, path: "/manifest.json")
+                guard manifestStatus == 404 else {
+                    throw CheckError(message: "Expected /manifest.json to return 404, got \(manifestStatus)")
                 }
-
-                let payloadObj: [String: Any] = [
-                    "type": "sync:push",
-                    "reason": "smoke-test",
-                    "syncedAt": Date().timeIntervalSince1970 * 1000.0,
-                    "settings": [
-                        "locationName": "ZenSyncedCity",
-                        "canvasBaseUrl": "https://canvas.example.edu",
-                    ],
-                    "accounts": [
-                        "google:one@gmail.com": [
-                            "id": "google:one@gmail.com",
-                            "provider": "google",
-                            "email": "one@gmail.com",
-                            "name": "User One",
-                            "connectedAt": 1000,
-                            "needsReconnect": false,
-                            "tokens": [
-                                "access_token": "tok1",
-                                "refresh_token": "ref1",
-                                "expires_at": 9999999999999.0,
-                            ],
-                        ],
-                        "google:two@gmail.com": [
-                            "id": "google:two@gmail.com",
-                            "provider": "google",
-                            "email": "two@gmail.com",
-                            "name": "User Two",
-                            "connectedAt": 1000,
-                            "needsReconnect": false,
-                            "tokens": [
-                                "access_token": "tok2",
-                                "refresh_token": "ref2",
-                                "expires_at": 9999999999999.0,
-                            ],
-                        ],
-                    ],
-                    "canvasCookies": [[
-                        "name": "_smoke_canvas_session",
-                        "value": "smoke_val",
-                        "domain": "canvas.example.edu",
-                        "path": "/",
-                        "secure": true,
-                        "httpOnly": true,
-                        "expirationDate": Date().timeIntervalSince1970 + 3600.0,
-                    ]],
-                ]
-
-                let body = try JSONSerialization.data(withJSONObject: payloadObj)
-                var lenLE = UInt32(body.count).littleEndian
-                var framedInput = withUnsafeBytes(of: &lenLE) { Data($0) }
-                framedInput.append(body)
-
-                let proc = Process()
-                proc.executableURL = executableURL
-                if executableURL.lastPathComponent == "morning-brief-native-host" {
-                    proc.arguments = ["--data-dir", tempDir.path]
-                } else {
-                    proc.arguments = ["--native-host", "--data-dir", tempDir.path]
+                guard let json,
+                      let data = json.data(using: .utf8),
+                      let parsed = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let acctRes = parsed["acctRes"] as? [String: Any],
+                      acctRes["ok"] as? Bool == true,
+                      (acctRes["data"] as? [Any]) != nil,
+                      let html = parsed["optionsHtml"] as? String,
+                      html.contains("id=\"accounts\""),
+                      html.contains("id=\"signin-canvas\""),
+                      html.contains("id=\"oauth-clients-wrap\""),
+                      html.contains("id=\"aiProvider\""),
+                      html.contains("id=\"calendars-card\""),
+                      !html.contains("id=\"sync-card\""),
+                      !html.contains("id=\"perm-card\"") else {
+                    throw CheckError(message: "Standalone Settings UI smoke check failed: \(String(describing: json))")
                 }
-                let inPipe = Pipe()
-                let outPipe = Pipe()
-                proc.standardInput = inPipe
-                proc.standardOutput = outPipe
-                try proc.run()
-                inPipe.fileHandleForWriting.write(framedInput)
-                try inPipe.fileHandleForWriting.close()
-                let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
-                proc.waitUntilExit()
-
-                guard proc.terminationStatus == 0, outData.count > 4 else {
-                    throw CheckError(message: "Native host exited with \(proc.terminationStatus), bytes=\(outData.count)")
-                }
-                let replyLen = Int(UInt32(littleEndian: outData.prefix(4).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }))
-                let replyData = outData.dropFirst(4)
-                guard replyLen == replyData.count,
-                      let replyJson = try JSONSerialization.jsonObject(with: replyData) as? [String: Any],
-                      replyJson["ok"] as? Bool == true,
-                      replyJson["accounts"] as? Int == 2,
-                      replyJson["canvasCookies"] as? Int == 1 else {
-                    throw CheckError(message: "Unexpected native host reply: \(String(data: replyData, encoding: .utf8) ?? "")")
-                }
-
-                app.storageManager.reloadFromDisk()
-                let cookieStore = WKWebsiteDataStore.default().httpCookieStore
-                let imported = await NativeHost.importCanvasCookies(from: tempDir, into: cookieStore)
-                guard imported == 1 else {
-                    throw CheckError(message: "Expected 1 imported Canvas cookie, got \(imported)")
-                }
-
-                let acctJson = try await app.briefController.dispatchMessage(json: "{\"type\":\"accounts:list\"}")
-                guard let acctData = acctJson.data(using: .utf8),
-                      let acctParsed = try JSONSerialization.jsonObject(with: acctData) as? [String: Any],
-                      let accts = acctParsed["data"] as? [[String: Any]],
-                      accts.count == 2 else {
-                    throw CheckError(message: "Expected 2 synced accounts via accounts:list, got: \(acctJson)")
-                }
-
-                let settingsJson = try await app.briefController.dispatchMessage(json: "{\"type\":\"settings:get\"}")
-                guard let settingsData = settingsJson.data(using: .utf8),
-                      let settingsParsed = try JSONSerialization.jsonObject(with: settingsData) as? [String: Any],
-                      let sData = settingsParsed["data"] as? [String: Any],
-                      sData["locationName"] as? String == "SmokeTestCity",
-                      sData["canvasBaseUrl"] as? String == "https://canvas.example.edu" else {
-                    throw CheckError(message: "Desktop-only setting preservation or login setting sync failed: \(settingsJson)")
-                }
-
-                let allCookies = await cookieStore.allCookies()
-                guard let testCookie = allCookies.first(where: { $0.name == "_smoke_canvas_session" && $0.domain == "canvas.example.edu" }) else {
-                    throw CheckError(message: "Synced Canvas cookie not found in WKHTTPCookieStore")
-                }
-                await cookieStore.deleteCookie(testCookie)
             }
 
             // 11. GrokBot emails are excluded and brief:get repairs polluted spotlight/suspense/slipped links
@@ -577,10 +485,97 @@ enum SmokeTest {
                 }
             }
 
+            // 13. Multi-provider AI client (Google, OpenAI, Anthropic) schemas, JSON parsing, settings, and UI
+            try await check("Multi-provider AI settings, schema conversion, and Options UI work") {
+                let json = try await app.briefController.evaluateAsync("""
+                    const { AI_PROVIDERS, toJsonSchema, parseJsonOutput } = await import("/src/ai/llm.js");
+                    const converted = toJsonSchema({
+                      type: "OBJECT",
+                      properties: {
+                        items: {
+                          type: "ARRAY",
+                          items: {
+                            type: "OBJECT",
+                            properties: {
+                              id: { type: "STRING" },
+                              urgency: { type: "INTEGER" },
+                              ok: { type: "BOOLEAN" },
+                              kind: { type: "STRING", enum: ["a", "b"] }
+                            },
+                            required: ["id", "urgency"]
+                          }
+                        }
+                      },
+                      required: ["items"]
+                    });
+                    const plainParsed = parseJsonOutput('{"ok":true,"n":2}');
+                    const fencedParsed = parseJsonOutput('```json\\n{"ok":true,"name":"Brief"}\\n```');
+                    await browser.runtime.sendMessage({
+                      type: "settings:save",
+                      patch: {
+                        aiProvider: "anthropic",
+                        openaiApiKey: "sk-test-123",
+                        openaiModel: "gpt-4.1-mini",
+                        anthropicApiKey: "sk-ant-test-456",
+                        anthropicModel: "claude-sonnet-4-20250514"
+                      }
+                    });
+                    const [settingsRes, optionsHtml] = await Promise.all([
+                      browser.runtime.sendMessage({ type: "settings:get" }),
+                      fetch("/src/options/options.html").then((r) => r.text()),
+                    ]);
+                    return JSON.stringify({
+                      providers: Object.keys(AI_PROVIDERS).sort(),
+                      converted,
+                      plainParsed,
+                      fencedParsed,
+                      settingsRes,
+                      optionsHtml
+                    });
+                """) as? String
+                guard let json,
+                      let data = json.data(using: .utf8),
+                      let parsed = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let providers = parsed["providers"] as? [String],
+                      providers == ["anthropic", "google", "openai"],
+                      let converted = parsed["converted"] as? [String: Any],
+                      converted["type"] as? String == "object",
+                      converted["additionalProperties"] as? Bool == false,
+                      let convProps = converted["properties"] as? [String: Any],
+                      let itemsProp = convProps["items"] as? [String: Any],
+                      itemsProp["type"] as? String == "array",
+                      let itemSchema = itemsProp["items"] as? [String: Any],
+                      itemSchema["type"] as? String == "object",
+                      itemSchema["additionalProperties"] as? Bool == false,
+                      let itemProps = itemSchema["properties"] as? [String: Any],
+                      (itemProps["urgency"] as? [String: Any])?["type"] as? String == "integer",
+                      (itemProps["ok"] as? [String: Any])?["type"] as? String == "boolean",
+                      (itemProps["kind"] as? [String: Any])?["enum"] as? [String] == ["a", "b"],
+                      let plainParsed = parsed["plainParsed"] as? [String: Any],
+                      plainParsed["ok"] as? Bool == true,
+                      let fencedParsed = parsed["fencedParsed"] as? [String: Any],
+                      fencedParsed["name"] as? String == "Brief",
+                      let sRes = parsed["settingsRes"] as? [String: Any],
+                      let sData = sRes["data"] as? [String: Any],
+                      sData["aiProvider"] as? String == "anthropic",
+                      sData["openaiApiKey"] as? String == "sk-test-123",
+                      sData["openaiModel"] as? String == "gpt-4.1-mini",
+                      sData["anthropicApiKey"] as? String == "sk-ant-test-456",
+                      sData["anthropicModel"] as? String == "claude-sonnet-4-20250514",
+                      let html = parsed["optionsHtml"] as? String,
+                      html.contains("id=\"aiProvider\""),
+                      html.contains("id=\"aiApiKey\""),
+                      html.contains("id=\"aiModel\""),
+                      html.contains("value=\"openai\""),
+                      html.contains("value=\"anthropic\"") else {
+                    throw CheckError(message: "Multi-provider AI smoke check failed: \(String(describing: json))")
+                }
+            }
+
             coordinator?.alarmManager.stop()
             coordinator?.oauthServer.stop()
             coordinator?.staticServer.stop()
-            print("Smoke test summary: \(passedCount)/12 checks passed.")
+            print("Smoke test summary: \(passedCount)/13 checks passed.")
             return 0
         } catch {
             coordinator?.alarmManager.stop()
@@ -595,7 +590,7 @@ enum SmokeTest {
         do {
             try await body()
             passedCount += 1
-            print("PASS [\(passedCount)/12]: \(label)")
+            print("PASS [\(passedCount)/13]: \(label)")
         } catch {
             fputs("FAIL [\(label)]: \(error.localizedDescription)\n", stderr)
             throw error

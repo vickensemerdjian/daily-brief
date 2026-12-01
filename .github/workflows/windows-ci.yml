@@ -1,0 +1,23 @@
+name: Windows Runtime Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Windows dependencies
+        run: python -m pip install -r windows/requirements.txt
+      - name: Byte-compile Python sources
+        run: python -m py_compile windows/morning_brief.py windows/mb/*.py
+      - name: Run Windows smoke test
+        run: python windows/morning_brief.py --smoke-test

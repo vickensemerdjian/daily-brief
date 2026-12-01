@@ -5,7 +5,6 @@ import Foundation
 signal(SIGPIPE, SIG_IGN)
 
 var isSmokeTest = false
-var isNativeHost = false
 var dataDirURL: URL?
 
 var idx = 1
@@ -14,8 +13,6 @@ while idx < args.count {
     let arg = args[idx]
     if arg == "--smoke-test" {
         isSmokeTest = true
-    } else if arg == "--native-host" {
-        isNativeHost = true
     } else if arg == "--data-dir", idx + 1 < args.count {
         idx += 1
         dataDirURL = URL(fileURLWithPath: args[idx], isDirectory: true)
@@ -23,9 +20,7 @@ while idx < args.count {
     idx += 1
 }
 
-if isNativeHost {
-    exit(NativeHost.run(dataDirOverride: dataDirURL))
-} else if isSmokeTest {
+if isSmokeTest {
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
     Task { @MainActor in

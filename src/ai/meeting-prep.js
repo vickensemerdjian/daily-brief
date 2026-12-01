@@ -2,7 +2,7 @@
 // Cross-references today's meeting attendees against the last 14 days of threads,
 // Drive docs, and past events, then summarizes in one batched Gemini call.
 
-import { generate } from "./gemini.js";
+import { generate } from "./llm.js";
 import { DAY, isAutomatedBriefThread, startOfDay } from "../lib/util.js";
 
 const SLIPPED_DAYS = 2;

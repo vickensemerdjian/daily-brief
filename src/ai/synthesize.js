@@ -1,7 +1,7 @@
 // Brief synthesis: combines today's calendar, open tasks, and triaged inbox
 // into a single Gemini call for the "shape of the day" and top 3-5 priorities.
 
-import { generate } from "./gemini.js";
+import { generate } from "./llm.js";
 import { triageInbox } from "./triage.js";
 import { prepareMeetings, findSlipped } from "./meeting-prep.js";
 import { prepareCanvasContext, fallbackCanvasFocus } from "./canvas-focus.js";

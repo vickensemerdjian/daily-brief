@@ -1,9 +1,16 @@
 .DS_Store
 macos/build/
+windows/.venv/
+windows/build/
+windows/dist/
+windows/*.spec
+**/__pycache__/
+*.pyc
 .env
 .env.*
 storage.json
 alarms.json
+cookies.json
 canvas-cookies.json
 *.pem
 *.key
