@@ -139,7 +139,7 @@ final class WebWindowController: NSWindowController, NSWindowDelegate, WKNavigat
         wv.navigationDelegate = self
         wv.uiDelegate = self
 
-        applyTheme(runtimeConfig.initialTheme)
+        applyTheme(runtimeConfig.initialTheme, followSystem: runtimeConfig.followSystemTheme)
     }
 
     private final class TitlebarDragView: NSView {
@@ -261,6 +261,14 @@ final class WebWindowController: NSWindowController, NSWindowDelegate, WKNavigat
         """)
     }
 
+    func syncThemeInPlace() async {
+        guard webView.url != nil else { return }
+        _ = try? await evaluateAsync("""
+            window.dispatchEvent(new CustomEvent("morningbrief:theme"));
+            return true;
+        """)
+    }
+
     func zoomIn() {
         webView.pageZoom = min(2.0, webView.pageZoom + 0.1)
     }
@@ -273,19 +281,26 @@ final class WebWindowController: NSWindowController, NSWindowDelegate, WKNavigat
         webView.pageZoom = 1.0
     }
 
-    func applyTheme(_ theme: String) {
+    func applyTheme(_ theme: String, followSystem: Bool = false) {
         guard let win = window else { return }
+        let darkBg = role == .brief
+            ? NSColor(srgbRed: 0x14 / 255.0, green: 0x13 / 255.0, blue: 0x12 / 255.0, alpha: 1.0)
+            : NSColor(srgbRed: 0x13 / 255.0, green: 0x13 / 255.0, blue: 0x15 / 255.0, alpha: 1.0)
+        let lightBg = NSColor(srgbRed: 0xf9 / 255.0, green: 0xf8 / 255.0, blue: 0xf6 / 255.0, alpha: 1.0)
+
         let bgColor: NSColor
-        switch theme {
-        case "dark":
+        if followSystem {
+            win.appearance = nil
+            bgColor = NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? darkBg : lightBg
+            }
+        } else if theme == "dark" {
             win.appearance = NSAppearance(named: .darkAqua)
-            bgColor = role == .brief
-                ? NSColor(srgbRed: 0x14 / 255.0, green: 0x13 / 255.0, blue: 0x12 / 255.0, alpha: 1.0)
-                : NSColor(srgbRed: 0x13 / 255.0, green: 0x13 / 255.0, blue: 0x15 / 255.0, alpha: 1.0)
-        case "light":
+            bgColor = darkBg
+        } else if theme == "light" {
             win.appearance = NSAppearance(named: .aqua)
-            bgColor = NSColor(srgbRed: 0xf9 / 255.0, green: 0xf8 / 255.0, blue: 0xf6 / 255.0, alpha: 1.0)
-        default:
+            bgColor = lightBg
+        } else {
             win.appearance = nil
             bgColor = NSColor.windowBackgroundColor
         }

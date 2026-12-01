@@ -372,8 +372,11 @@
     (document.head || document.documentElement).appendChild(style);
   };
 
+  let lastReportedTheme = "";
   const reportTheme = () => {
     const theme = document.documentElement.dataset.theme || "";
+    if (!theme || theme === lastReportedTheme) return;
+    lastReportedTheme = theme;
     nativeInvoke("ui:themeChanged", { theme }).catch(() => {});
   };
 

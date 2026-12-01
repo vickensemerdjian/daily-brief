@@ -166,6 +166,7 @@ struct WebRuntimeConfig {
     let oauthLocalhostUrl: String
     let shimSource: String
     let initialTheme: String
+    let followSystemTheme: Bool
     let bridge: NativeBridge
 
     func makeWebViewConfiguration(isHostEngine: Bool, windowRole: String) throws -> WKWebViewConfiguration {

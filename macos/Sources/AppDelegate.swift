@@ -36,8 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
         let shimURL = webRootURL.appendingPathComponent("macos/web/browser-shim.js")
         let shimSource = try String(contentsOf: shimURL, encoding: .utf8)
 
-        let initialTheme = Self.resolveInitialTheme(from: self.storageManager)
-        self.lastKnownTheme = initialTheme
+        let initial = Self.resolveInitialTheme(from: self.storageManager)
+        self.lastKnownTheme = initial.theme
 
         let dummyDelegate = DummyBridgeDelegate()
         let tempBridge = NativeBridge(delegate: dummyDelegate)
@@ -47,7 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
             oauthLoopbackUrl: self.oauthServer.loopbackCallbackURL,
             oauthLocalhostUrl: self.oauthServer.localhostCallbackURL,
             shimSource: shimSource,
-            initialTheme: initialTheme,
+            initialTheme: initial.theme,
+            followSystemTheme: initial.followSystem,
             bridge: tempBridge
         )
         self.briefController = try WebWindowController(role: .brief, runtimeConfig: self.runtimeConfig)
@@ -81,17 +82,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
         return URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
     }
 
-    private static func resolveInitialTheme(from storage: StorageManager) -> String {
+    private static func isSystemThemeMode(from storage: StorageManager) -> Bool {
         if let raw = try? storage.get(keysJson: "[\"settings\"]"),
            let data = raw.data(using: .utf8),
            let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let settings = parsed["settings"] as? [String: Any],
            let mode = settings["themeMode"] as? String,
            mode == "dark" || mode == "light" {
-            return mode
+            return false
+        }
+        return true
+    }
+
+    private static func resolveInitialTheme(from storage: StorageManager) -> (theme: String, followSystem: Bool) {
+        if let raw = try? storage.get(keysJson: "[\"settings\"]"),
+           let data = raw.data(using: .utf8),
+           let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let settings = parsed["settings"] as? [String: Any],
+           let mode = settings["themeMode"] as? String,
+           mode == "dark" || mode == "light" {
+            return (mode, false)
         }
         let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        return isDark ? "dark" : "light"
+        return (isDark ? "dark" : "light", true)
     }
 
     // MARK: - NSApplicationDelegate
@@ -199,13 +212,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Native
 
     func updateTheme(_ theme: String) {
         guard theme == "dark" || theme == "light" else { return }
-        briefController.applyTheme(theme)
+        let followSystem = Self.isSystemThemeMode(from: storageManager)
+        briefController.applyTheme(theme, followSystem: followSystem)
+        settingsController?.applyTheme(theme, followSystem: followSystem)
+        inspectorController?.applyTheme(theme, followSystem: followSystem)
         if lastKnownTheme != theme {
             lastKnownTheme = theme
             if let data = try? JSONSerialization.data(withJSONObject: ["lastResolvedTheme": theme]),
                let json = String(data: data, encoding: .utf8) {
                 try? storageManager.set(itemsJson: json)
             }
+        }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.briefController.syncThemeInPlace()
+            await self.settingsController?.syncThemeInPlace()
+            await self.inspectorController?.syncThemeInPlace()
         }
     }
 

@@ -43,11 +43,17 @@ let navTransitioning = false;
 let artToken = 0;
 
 let cachedThemeSettings = null;
+function applyResolvedTheme(s) {
+  const next = resolveTheme(s);
+  if (document.documentElement.dataset.theme !== next) {
+    document.documentElement.dataset.theme = next;
+  }
+}
 async function syncTheme() {
   try {
     const s = await call("settings:get");
     cachedThemeSettings = s;
-    document.documentElement.dataset.theme = resolveTheme(s);
+    applyResolvedTheme(s);
   } catch {
     // ignore
   }
@@ -55,8 +61,11 @@ async function syncTheme() {
 syncTheme();
 watchSystemTheme(() => {
   if (!cachedThemeSettings || (cachedThemeSettings.themeMode !== "light" && cachedThemeSettings.themeMode !== "dark")) {
-    document.documentElement.dataset.theme = resolveTheme(cachedThemeSettings);
+    applyResolvedTheme(cachedThemeSettings);
   }
+});
+window.addEventListener("morningbrief:theme", () => {
+  syncTheme();
 });
 applyArtwork(new Date());
 
