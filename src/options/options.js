@@ -20,7 +20,7 @@ const aiState = {
 
 async function loadSettings() {
   const s = await call("settings:get");
-  for (const k of ["googleClientId", "googleClientSecret", "googleRedirectMode", "microsoftClientId", "microsoftTenant", "briefTime", "todoDocUrl", "grokbotEmail", "canvasBaseUrl", "canvasToken", "grokbotWebhookUrl", "grokbotWebhookKey"]) {
+  for (const k of ["googleClientId", "googleClientSecret", "googleRedirectMode", "microsoftClientId", "microsoftTenant", "briefTime", "todoDocUrl", "grokbotEmail", "suspenseKeywords", "suspensePrefix", "canvasBaseUrl", "canvasToken", "grokbotWebhookUrl", "grokbotWebhookKey"]) {
     $(k).value = s[k] ?? "";
   }
   const mode = s.themeMode === "light" || s.themeMode === "dark" ? s.themeMode : "system";
@@ -122,12 +122,20 @@ $("save-ms").onclick = async () => {
 };
 
 $("save-schedule").onclick = async () => {
+  const current = (await call("settings:get")).suspenseAccounts || {};
+  const suspenseAccounts = { ...current };
+  for (const cb of document.querySelectorAll('#suspense-accounts input[type="checkbox"][data-suspense-acct]')) {
+    suspenseAccounts[cb.dataset.suspenseAcct] = cb.checked;
+  }
   await call("settings:save", {
     patch: {
       briefTime: $("briefTime").value || "06:00",
       autoBuildEnabled: $("autoBuildEnabled").checked,
       openOnStartup: $("openOnStartup").checked,
       autoAddSuspenses: $("autoAddSuspenses").checked,
+      suspenseKeywords: $("suspenseKeywords").value.trim(),
+      suspensePrefix: $("suspensePrefix").value.trim(),
+      suspenseAccounts,
       todoDocUrl: $("todoDocUrl").value.trim(),
       grokbotEmail: $("grokbotEmail").value.trim(),
     },
@@ -348,9 +356,33 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+function renderSuspenseAccounts(accounts = [], savedMap = null) {
+  const wrap = $("suspense-accounts-wrap");
+  const list = $("suspense-accounts");
+  if (!wrap || !list) return;
+  if (!accounts.length) {
+    wrap.hidden = true;
+    list.innerHTML = "";
+    return;
+  }
+  wrap.hidden = false;
+  list.innerHTML = accounts
+    .map((a) => {
+      const checked = savedMap?.[a.id] !== false;
+      const badge = a.label ? `<span class="pill">${escapeHtml(a.label)}</span>` : "";
+      return `<label class="check-row">
+        <input type="checkbox" data-suspense-acct="${escapeHtml(a.id)}" ${checked ? "checked" : ""} />
+        <span>${escapeHtml(a.email)}</span>
+        ${badge}
+      </label>`;
+    })
+    .join("");
+}
+
 async function renderAccounts() {
   const list = $("accounts");
-  const accounts = await call("accounts:list");
+  const [accounts, s] = await Promise.all([call("accounts:list"), call("settings:get")]);
+  renderSuspenseAccounts(accounts, s.suspenseAccounts || {});
   if (!accounts.length) {
     list.innerHTML = `<li class="empty">No accounts connected yet</li>`;
     return;

@@ -123,7 +123,7 @@ export function formatBriefText(brief, acctById) {
   }
 
   if (brief.suspenses?.length) {
-    lines.push(`DET 105 SUSPENSES (${brief.suspenses.length})`);
+    lines.push(`TRACKED DEADLINES (${brief.suspenses.length})`);
     for (const s of brief.suspenses) {
       lines.push(`- ${s.title} | due: ${s.dueDate || "unspecified"} | urgency: ${s.urgency || "medium"} | onCalendar: ${Boolean(s.onCalendar)}`);
       if (s.details) lines.push(`  ${s.details}`);

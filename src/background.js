@@ -484,14 +484,18 @@ const handlers = {
   "action:completeTask": ({ accountId, listId, taskId }) => completeTask(accountId, listId, taskId),
   "action:rsvp": ({ accountId, calendarId, eventId, response }) => rsvpEvent(accountId, calendarId, eventId, response),
   "action:addSuspenseToCalendar": async ({ suspense }) => {
-    const accounts = await listAccounts();
-    const { event, htmlLink } = await addSuspenseToCalendar(suspense, accounts);
+    const [accounts, settings] = await Promise.all([listAccounts(), getSettings()]);
+    const { event, htmlLink } = await addSuspenseToCalendar(suspense, accounts, {
+      prefix: settings.suspensePrefix || "",
+    });
     await syncBriefAfterSuspenseAdd([suspense.id], [event], { [suspense.id]: htmlLink });
     return { event, htmlLink };
   },
   "action:addAllSuspensesToCalendar": async ({ suspenses }) => {
-    const accounts = await listAccounts();
-    const res = await autoAddSuspensesToCalendar(suspenses || [], accounts);
+    const [accounts, settings] = await Promise.all([listAccounts(), getSettings()]);
+    const res = await autoAddSuspensesToCalendar(suspenses || [], accounts, {
+      prefix: settings.suspensePrefix || "",
+    });
     const urls = {};
     const ids = [];
     for (const s of res.suspenses) {

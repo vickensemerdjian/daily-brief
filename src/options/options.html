@@ -140,7 +140,6 @@
         <div class="toggle-list">
           <label class="check-row"><input id="autoBuildEnabled" type="checkbox" /> Automatically generate brief daily</label>
           <label class="check-row"><input id="openOnStartup" type="checkbox" /> Open Morning Brief window on launch</label>
-          <label class="check-row"><input id="autoAddSuspenses" type="checkbox" /> Automatically add Det 105 military suspenses to Google Calendar</label>
         </div>
         <label>Generate the brief every day at <input class="time-input" id="briefTime" type="time" /></label>
         <div class="field-grid">
@@ -148,6 +147,23 @@
             <input id="todoDocUrl" placeholder="https://drive.google.com/file/d/…/view" /></label>
           <label>Daily brief email recipient <span class="muted">(optional — e.g. agent or personal inbox)</span>
             <input id="grokbotEmail" type="email" placeholder="agent@example.com" /></label>
+        </div>
+        <div class="sub-section">
+          <h3>Tracked deadlines</h3>
+          <p class="section-note">Scan selected accounts for emails matching keywords and extract due dates.</p>
+          <div class="field-grid">
+            <label>Keywords <span class="muted">(comma-separated — blank disables)</span>
+              <input id="suspenseKeywords" placeholder="deadline, action required, submit by" /></label>
+            <label>Calendar event prefix <span class="muted">(optional)</span>
+              <input id="suspensePrefix" placeholder="[Deadline]" /></label>
+          </div>
+          <div class="toggle-list">
+            <label class="check-row"><input id="autoAddSuspenses" type="checkbox" /> Automatically add matching deadlines to Google Calendar</label>
+          </div>
+          <div id="suspense-accounts-wrap" class="acct-checks-wrap" hidden>
+            <span class="field-label">Accounts to scan</span>
+            <div id="suspense-accounts" class="toggle-list"></div>
+          </div>
         </div>
         <div class="row">
           <button class="primary" id="save-schedule">Save</button>

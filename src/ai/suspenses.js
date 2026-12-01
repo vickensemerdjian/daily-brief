@@ -1,17 +1,33 @@
-// Military / Det 105 suspense extraction from Gmail threads and Calendar sync.
-// Scans Det 105 / military suspense emails, extracts concrete deadlines with Gemini
-// (cached by thread content hash in storage.local), and adds them to Google Calendar.
+// Email deadline extraction from Gmail threads and Calendar sync.
+// Scans emails matching user-configured keywords, extracts concrete deadlines with AI
+// (cached by thread content hash in storage.local), and optionally adds them to Google Calendar.
 
 import { generate } from "./llm.js";
 import { searchThreads, fetchThreadText } from "../providers/google/gmail.js";
 import { createCalendarEvent } from "../providers/google/actions.js";
 import { hashString, isAutomatedBriefThread, mapLimit, startOfDay, DAY } from "../lib/util.js";
 
-const DET105_RE = /\bdet\s*105\b|det105|afrotc|suspense|\bopord\b|\bfrago\b/i;
-const GMAIL_QUERY = '(det105 OR "det 105" OR suspense) -subject:"Morning Brief" newer_than:30d';
 const MAX_UNCACHED_FETCH = 8;
 const MAX_CANDIDATE_AGE_DAYS = 21;
 const SEARCH_COOLDOWN_MS = 30 * 60_000;
+
+function parseKeywords(raw = "") {
+  return String(raw || "")
+    .split(/[,\n]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+}
+
+function buildKeywordMatcher(keywords) {
+  if (!keywords.length) return null;
+  const escaped = keywords.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
+  return new RegExp(`(?:${escaped.join("|")})`, "i");
+}
+
+function buildGmailQuery(keywords) {
+  const terms = keywords.map((k) => (/\s/.test(k) ? `"${k.replace(/"/g, "")}"` : k));
+  return `(${terms.join(" OR ")}) -subject:"Morning Brief" newer_than:30d`;
+}
 
 const SUSPENSE_SCHEMA = {
   type: "OBJECT",
@@ -36,18 +52,18 @@ const SUSPENSE_SCHEMA = {
   required: ["suspenses"],
 };
 
-const SYSTEM = `You extract military / AFROTC Det 105 "suspenses" (deadlines, required submissions, mandatory actions, or scheduled milestones) from emails.
+const SYSTEM = `You extract concrete deadlines, required submissions, mandatory actions, or scheduled milestones from emails.
 Rules:
-- Extract ONLY concrete suspenses/deadlines that have a specific due date (e.g., "due 18 Nov", "suspense 1700 Friday", "submit by 11/20").
-- Check messages in the thread chronologically. If the user has ALREADY replied (messages tagged [SENT BY USER] or lastFromMe: true) to answer, confirm, or complete the request, do NOT extract that suspense unless another separate unanswered deadline remains.
+- Extract ONLY concrete deadlines that have a specific due date (e.g., "due 18 Nov", "by 1700 Friday", "submit by 11/20").
+- Check messages in the thread chronologically. If the user has ALREADY replied (messages tagged [SENT BY USER] or lastFromMe: true) to answer, confirm, or complete the request, do NOT extract that deadline unless another separate unanswered deadline remains.
 - Ignore general announcements or newsletters that have no actionable deadline.
 - Format "dueDate" strictly as YYYY-MM-DD, resolving any relative dates (like "this Friday", "tomorrow", "NLT 18 Nov") using the provided "today" date.
 - If a specific time is mentioned (e.g. "1700", "5:00 PM", "2359"), set "dueTime" as 24-hour "HH:MM" and "allDay": false. Otherwise set "dueTime": "" and "allDay": true.
-- Write a crisp "title" (<= 8 words, e.g. "Submit Form 48 PT Waiver") and a 1-sentence "details" explaining what is required and how/where to submit.
+- Write a crisp "title" (<= 8 words, e.g. "Submit onboarding paperwork") and a 1-sentence "details" explaining what is required and how/where to submit.
 - Copy the exact "threadId" from the input email.`;
 
-function isDet105Thread(t, digestEmail = "") {
-  if (isAutomatedBriefThread(t, { digestEmail })) return false;
+function matchesDeadlineThread(t, matcher, digestEmail = "") {
+  if (!matcher || isAutomatedBriefThread(t, { digestEmail })) return false;
   const hay = [
     t.subject,
     t.snippet,
@@ -57,7 +73,7 @@ function isDet105Thread(t, digestEmail = "") {
   ]
     .filter(Boolean)
     .join(" ");
-  return DET105_RE.test(hay);
+  return matcher.test(hay);
 }
 
 function isRepliedByMe(t, myEmails) {
@@ -80,12 +96,13 @@ function parseDueMs(dueDate, dueTime) {
   return new Date(y, m - 1, d, 23, 59, 0).getTime();
 }
 
-function normTitle(s = "") {
-  return s
-    .toLowerCase()
-    .replace(/\[det\s*105\]/gi, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+function normTitle(s = "", prefix = "") {
+  let text = String(s).toLowerCase();
+  if (prefix) {
+    const escaped = prefix.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (escaped) text = text.replace(new RegExp(escaped, "gi"), "");
+  }
+  return text.replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 function sameLocalDay(ms, dueDate) {
@@ -97,12 +114,12 @@ function sameLocalDay(ms, dueDate) {
   return `${y}-${m}-${day}` === dueDate;
 }
 
-function findMatchingCalendarEvent(item, allEvents) {
-  const target = normTitle(item.title);
+function findMatchingCalendarEvent(item, allEvents, prefix = "") {
+  const target = normTitle(item.title, prefix);
   if (!target) return null;
   for (const ev of allEvents) {
     if (!sameLocalDay(ev.startMs, item.dueDate)) continue;
-    const evTitle = normTitle(ev.title);
+    const evTitle = normTitle(ev.title, prefix);
     if (evTitle === target || evTitle.includes(target) || target.includes(evTitle)) {
       return ev;
     }
@@ -111,13 +128,40 @@ function findMatchingCalendarEvent(item, allEvents) {
 }
 
 /**
- * Extract upcoming Det 105 / military suspenses from email threads.
+ * Extract upcoming deadlines from email threads matching configured keywords and accounts.
  * Returns { suspenses: Array, aiError: string|null }.
  */
-export async function extractSuspenses({ allThreads = [], allEvents = [], accounts = [], skipAi = false, now = new Date(), digestEmail = "" }) {
-  const googleAccounts = accounts.filter((a) => a.provider === "google" && !a.needsReconnect);
+export async function extractSuspenses({
+  allThreads = [],
+  allEvents = [],
+  accounts = [],
+  skipAi = false,
+  now = new Date(),
+  digestEmail = "",
+  keywords: rawKeywords = "",
+  prefix = "",
+  accountFilter = {},
+}) {
+  const keywords = parseKeywords(rawKeywords);
+  const matcher = buildKeywordMatcher(keywords);
+  if (!matcher) {
+    return { suspenses: [], aiError: null };
+  }
+
+  const isAccountIncluded = (accountId) => {
+    if (!accountId) return true;
+    return accountFilter?.[accountId] !== false;
+  };
+
+  const googleAccounts = accounts.filter(
+    (a) => a.provider === "google" && !a.needsReconnect && isAccountIncluded(a.id)
+  );
   const myEmails = new Set(accounts.map((a) => a.email?.toLowerCase()).filter(Boolean));
-  const byId = new Map(allThreads.filter((t) => !isAutomatedBriefThread(t, { digestEmail })).map((t) => [t.id, t]));
+  const byId = new Map(
+    allThreads
+      .filter((t) => isAccountIncluded(t.accountId) && !isAutomatedBriefThread(t, { digestEmail }))
+      .map((t) => [t.id, t])
+  );
 
   const { suspenseCache = {}, addedSuspenses = {}, suspenseSearchAt = 0, suspenseExtraThreads = [] } =
     await browser.storage.local.get(["suspenseCache", "addedSuspenses", "suspenseSearchAt", "suspenseExtraThreads"]);
@@ -125,7 +169,7 @@ export async function extractSuspenses({ allThreads = [], allEvents = [], accoun
   const cleanExtra = suspenseExtraThreads.filter((t) => !isAutomatedBriefThread(t, { digestEmail }));
   let storageDirty = cleanExtra.length !== suspenseExtraThreads.length;
   for (const t of cleanExtra) {
-    if (!byId.has(t.id)) byId.set(t.id, t);
+    if (isAccountIncluded(t.accountId) && !byId.has(t.id)) byId.set(t.id, t);
   }
 
   let nextExtra = cleanExtra;
@@ -133,7 +177,8 @@ export async function extractSuspenses({ allThreads = [], allEvents = [], accoun
   if (!skipAi && googleAccounts.length && Date.now() - suspenseSearchAt > SEARCH_COOLDOWN_MS) {
     const knownIds = new Set(byId.keys());
     const safeDigest = /^[^\s"']+@[^\s"']+$/.test(digestEmail) ? digestEmail : "";
-    const query = safeDigest ? `${GMAIL_QUERY} -to:${safeDigest}` : GMAIL_QUERY;
+    const baseQuery = buildGmailQuery(keywords);
+    const query = safeDigest ? `${baseQuery} -to:${safeDigest}` : baseQuery;
     const searched = await Promise.all(
       googleAccounts.map((acct) => searchThreads(acct, query, 15, knownIds).catch(() => []))
     );
@@ -167,7 +212,7 @@ export async function extractSuspenses({ allThreads = [], allEvents = [], accoun
 
   const ageCutoff = now.getTime() - MAX_CANDIDATE_AGE_DAYS * DAY;
   const candidates = [...byId.values()]
-    .filter((t) => t.lastMessageAt >= ageCutoff && isDet105Thread(t, digestEmail))
+    .filter((t) => t.lastMessageAt >= ageCutoff && matchesDeadlineThread(t, matcher, digestEmail))
     .sort((a, b) => b.lastMessageAt - a.lastMessageAt);
 
   const extractedByThread = new Map();
@@ -243,11 +288,11 @@ export async function extractSuspenses({ allThreads = [], allEvents = [], accoun
     for (const item of items) {
       const dueMs = parseDueMs(item.dueDate, item.dueTime);
       if (!dueMs || dueMs < cutoffMs) continue;
-      const id = `suspense:${hashString(`${t.id}|${normTitle(item.title)}|${item.dueDate}`)}`;
+      const id = `suspense:${hashString(`${t.id}|${normTitle(item.title, prefix)}|${item.dueDate}`)}`;
       if (deduped.has(id)) continue;
 
       const added = addedSuspenses[id];
-      const existingEv = added ? null : findMatchingCalendarEvent(item, allEvents);
+      const existingEv = added ? null : findMatchingCalendarEvent(item, allEvents, prefix);
 
       deduped.set(id, {
         id,
@@ -274,17 +319,19 @@ export async function extractSuspenses({ allThreads = [], allEvents = [], accoun
   return { suspenses, aiError };
 }
 
-/** Add a single suspense item to Google Calendar and persist its added state. */
-export async function addSuspenseToCalendar(suspense, accounts = []) {
+/** Add a single deadline item to Google Calendar and persist its added state. */
+export async function addSuspenseToCalendar(suspense, accounts = [], { prefix = "" } = {}) {
   const targetAccountId =
     suspense.accountId && String(suspense.accountId).startsWith("google:")
       ? suspense.accountId
       : accounts.find((a) => a.provider === "google" && !a.needsReconnect)?.id;
   if (!targetAccountId) throw new Error("No connected Google account available to create calendar events.");
 
-  const calTitle = /\bdet\s*105\b|det105/i.test(suspense.title)
-    ? suspense.title
-    : `[Det 105] ${suspense.title}`;
+  const cleanPrefix = String(prefix || "").trim();
+  const calTitle =
+    cleanPrefix && !suspense.title.toLowerCase().startsWith(cleanPrefix.toLowerCase())
+      ? `${cleanPrefix} ${suspense.title}`
+      : suspense.title;
   const description = [
     suspense.details,
     suspense.subject ? `Source email: ${suspense.subject}` : "",
@@ -312,8 +359,8 @@ export async function addSuspenseToCalendar(suspense, accounts = []) {
   return { event, htmlLink };
 }
 
-/** Auto-add any suspenses not yet on the calendar. Returns updated suspenses array and newly created events. */
-export async function autoAddSuspensesToCalendar(suspenses, accounts = []) {
+/** Auto-add any deadlines not yet on the calendar. Returns updated items and newly created events. */
+export async function autoAddSuspensesToCalendar(suspenses, accounts = [], opts = {}) {
   const createdEvents = [];
   const updated = [];
   for (const s of suspenses) {
@@ -322,7 +369,7 @@ export async function autoAddSuspensesToCalendar(suspenses, accounts = []) {
       continue;
     }
     try {
-      const { event, htmlLink } = await addSuspenseToCalendar(s, accounts);
+      const { event, htmlLink } = await addSuspenseToCalendar(s, accounts, opts);
       createdEvents.push(event);
       updated.push({ ...s, onCalendar: true, calendarUrl: htmlLink });
     } catch {

@@ -243,12 +243,17 @@ export async function synthesizeBrief({ trigger, accounts }) {
       skipAi,
       now,
       digestEmail: settings.grokbotEmail || "",
+      keywords: settings.suspenseKeywords || "",
+      prefix: settings.suspensePrefix || "",
+      accountFilter: settings.suspenseAccounts || {},
     }),
   ]);
   timeline = preppedTimeline;
   let { suspenses } = suspenseRes;
   if (settings.autoAddSuspenses && suspenses.some((s) => !s.onCalendar)) {
-    const addedRes = await autoAddSuspensesToCalendar(suspenses, accounts);
+    const addedRes = await autoAddSuspensesToCalendar(suspenses, accounts, {
+      prefix: settings.suspensePrefix || "",
+    });
     suspenses = addedRes.suspenses;
     const todayAdded = addedRes.createdEvents.filter(
       (e) => e.endMs > dayStart && e.startMs < dayEnd && isCalendarVisible(e, calendarVisibility, true)
@@ -344,7 +349,7 @@ export async function synthesizeBrief({ trigger, accounts }) {
       pinnedTodoDoc: pinnedTodo?.openItems?.length
         ? { id: pinnedTodo.id, title: pinnedTodo.title, openItems: pinnedTodo.openItems.slice(0, 25) }
         : null,
-      militarySuspenses: suspenses.length
+      trackedDeadlines: suspenses.length
         ? suspenses.slice(0, 10).map((s) => ({
             id: s.id,
             title: s.title,
@@ -468,7 +473,7 @@ export async function synthesizeBrief({ trigger, accounts }) {
         ? `${slipped.unanswered.length} unanswered and ${slipped.waitingOnReply.length} waiting on a reply.`
         : "",
     suspenses: suspenses.length
-      ? `${suspenses.length} Det 105 suspense${suspenses.length > 1 ? "s" : ""} found (${suspenses.filter((s) => !s.onCalendar).length} not yet on calendar).`
+      ? `${suspenses.length} tracked deadline${suspenses.length > 1 ? "s" : ""} found (${suspenses.filter((s) => !s.onCalendar).length} not yet on calendar).`
       : "",
   };
 

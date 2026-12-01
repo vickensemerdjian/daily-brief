@@ -339,7 +339,7 @@ function renderSuspenses(brief) {
       const overdue = s.dueMs && s.dueMs < now;
       const dueStr = formatSuspenseDate(s.dueDate, s.dueTime, s.allDay);
       return `<li>
-        ${checkBox({ id: s.id, title: s.title, section: "Det 105 Suspenses", webUrl: s.webUrl, accountId: s.accountId })}
+        ${checkBox({ id: s.id, title: s.title, section: "Tracked Deadlines", webUrl: s.webUrl, accountId: s.accountId })}
         <div class="item-body">
           <div class="item-title"><a href="${esc(s.webUrl)}" target="_blank">${esc(s.title)}</a></div>
           <div class="item-sub">${esc(s.details || s.subject)}</div>
@@ -1176,7 +1176,7 @@ document.addEventListener("click", async (e) => {
     const item = (currentBrief.suspenses || []).find((s) => s.id === sid);
     if (!item) return;
     const when = formatSuspenseDate(item.dueDate, item.dueTime, item.allDay);
-    if (!(await confirmAction("Add suspense to Google Calendar?", `Create "[Det 105] ${item.title}" on ${when}?`))) return;
+    if (!(await confirmAction("Add deadline to Google Calendar?", `Create "${item.title}" on ${when}?`))) return;
     suspBtn.disabled = true;
     try {
       const { event, htmlLink } = await call("action:addSuspenseToCalendar", { suspense: item });
@@ -1199,7 +1199,7 @@ document.addEventListener("click", async (e) => {
   if (addAllBtn && currentBrief) {
     const pending = (currentBrief.suspenses || []).filter((s) => !s.onCalendar && !(currentBrief.archived || {})[s.id]);
     if (!pending.length) return;
-    if (!(await confirmAction("Add all suspenses to Google Calendar?", `Create ${pending.length} Det 105 calendar event(s)?`))) return;
+    if (!(await confirmAction("Add all deadlines to Google Calendar?", `Create ${pending.length} calendar event(s)?`))) return;
     addAllBtn.disabled = true;
     try {
       const res = await call("action:addAllSuspensesToCalendar", { suspenses: pending });
