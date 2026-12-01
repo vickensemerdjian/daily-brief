@@ -40,6 +40,7 @@ Open **Settings** (the gear icon in the top-right corner) and fill in two things
 
 2. **AI API key** *(bring your own)*
    - Pick **Google Gemini**, **OpenAI**, or **Anthropic** under **Settings → AI Provider** and paste your key from [Google AI Studio](https://aistudio.google.com/apikey), [OpenAI](https://platform.openai.com/api-keys), or [Anthropic](https://console.anthropic.com/settings/keys).
+   - **Tip:** use a lightweight model (like **Gemini Flash**, **GPT-4.1 mini / GPT-4o mini**, or **Claude Haiku**) — Morning Brief runs several small triage and synthesis calls per brief, so fast models keep it quick and cheap.
 
 3. **Canvas LMS (optional)**
    - Enter your school's Canvas URL in **Settings → Canvas LMS** and click **Sign in to Canvas** (or paste an access token).

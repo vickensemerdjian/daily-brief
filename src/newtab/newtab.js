@@ -225,7 +225,7 @@ function renderMiniSpot(el, cfg) {
     <div class="spot-right">
       <div class="spot-title"><a href="${esc(cfg.url)}" target="_blank">${esc(cfg.title)}</a></div>
       ${cfg.reason ? `<div class="spot-reason">${esc(cfg.reason)}</div>` : ""}
-      ${cfg.webhookKey && cfg.webhookAction ? `<div class="spot-actions"><button type="button" class="act-btn spot-webhook-btn" data-webhook-key="${esc(cfg.webhookKey)}">Send to Grok Bot</button></div>` : ""}
+      ${cfg.webhookKey && cfg.webhookAction ? `<div class="spot-actions"><button type="button" class="act-btn spot-webhook-btn" data-webhook-key="${esc(cfg.webhookKey)}">Send to agent</button></div>` : ""}
     </div>`;
 }
 
@@ -395,7 +395,7 @@ function renderSpotlight(brief) {
   if (spotBtn) {
     spotBtn.hidden = false;
     spotBtn.disabled = false;
-    spotBtn.textContent = "Send to Grok Bot";
+    spotBtn.textContent = "Send to agent";
   }
 }
 
@@ -1210,14 +1210,14 @@ document.addEventListener("click", async (e) => {
     webhookBtn.textContent = "Sending…";
     try {
       const { grokbotWebhookUrl } = await call("settings:get");
-      if (!grokbotWebhookUrl) throw new Error("Configure the Grok Bot Webhook URL in Settings first.");
+      if (!grokbotWebhookUrl) throw new Error("Configure the Agent Webhook URL in Settings first.");
       const parsed = new URL(grokbotWebhookUrl);
       if (parsed.protocol !== "https:") throw new Error("Webhook URL must use https://.");
       await call("grokbot:triggerAction", { action });
       webhookBtn.textContent = "Sent ✓";
     } catch (err) {
       webhookBtn.disabled = false;
-      webhookBtn.textContent = "Send to Grok Bot";
+      webhookBtn.textContent = "Send to agent";
       setBriefStatus(err?.message || String(err), "err");
     }
   }

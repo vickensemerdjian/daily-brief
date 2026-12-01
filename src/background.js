@@ -355,7 +355,7 @@ const handlers = {
   },
   "grokbot:triggerAction": async ({ action }) => {
     const { grokbotWebhookUrl, grokbotWebhookKey } = await getSettings();
-    if (!grokbotWebhookUrl) throw new Error("Configure the Grok Bot Webhook URL in Settings first.");
+    if (!grokbotWebhookUrl) throw new Error("Configure the Agent Webhook URL in Settings first.");
     const parsed = new URL(grokbotWebhookUrl);
     if (parsed.protocol !== "https:") throw new Error("Webhook URL must use https://.");
 

@@ -156,7 +156,7 @@ $("save-schedule").onclick = async () => {
 };
 
 $("send-grokbot").onclick = async () => {
-  status($("schedule-status"), "Sending to Grok Bot…");
+  status($("schedule-status"), "Sending to agent…");
   try {
     const res = await call("grokbot:sendNow");
     status($("schedule-status"), `Sent to ${res.to} from ${res.from}`, "ok");
@@ -190,9 +190,9 @@ $("save-webhook").onclick = async () => {
 // ---------- AI Provider ----------
 
 const AI_HELP = {
-  google: 'Key from <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a>. Free-tier prompts may be used by Google to improve its products.',
-  openai: 'Key from <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> (supports GPT-4o, GPT-4.1, GPT-5, and o-series reasoning models).',
-  anthropic: 'Key from <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a> (supports Claude Sonnet, Haiku, and Opus).',
+  google: 'Key from <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a>. Recommend a lightweight model (e.g. Gemini Flash) for fast, low-cost daily triage.',
+  openai: 'Key from <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a>. Recommend a lightweight model (e.g. GPT-4.1 mini or GPT-4o mini) for fast, low-cost daily triage.',
+  anthropic: 'Key from <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>. Recommend a lightweight model (e.g. Claude Haiku) for fast, low-cost daily triage.',
 };
 
 function preferredAiModel(providerId, models, current) {
@@ -208,8 +208,8 @@ function preferredAiModel(providerId, models, current) {
   }
   if (providerId === "anthropic") {
     return (
-      models.find((m) => /claude.*sonnet/i.test(m.id)) ||
       models.find((m) => /claude.*haiku/i.test(m.id)) ||
+      models.find((m) => /claude.*sonnet/i.test(m.id)) ||
       models[0]
     )?.id || "";
   }

@@ -151,7 +151,7 @@
         </div>
         <div class="row">
           <button class="primary" id="save-schedule">Save</button>
-          <button id="send-grokbot" type="button">Send to Grok Bot now</button>
+          <button id="send-grokbot" type="button">Send to agent now</button>
           <span class="status" id="schedule-status"></span>
         </div>
       </section>
@@ -176,14 +176,14 @@
 
       <section class="card" id="sec-webhook">
         <div class="section-head">
-          <h2>Grok Bot Webhook</h2>
+          <h2>Agent Webhook</h2>
           <p class="section-note">Optional HTTPS endpoint that receives the daily brief payload.</p>
         </div>
         <div class="field-grid">
-          <label>Webhook URL <span class="muted">(HTTPS endpoint from Grok Bot)</span>
+          <label>Webhook URL <span class="muted">(HTTPS endpoint from your agent)</span>
             <input id="grokbotWebhookUrl" type="url" placeholder="https://example.com/webhook/morning-brief" /></label>
           <label>Secret sender key
-            <input id="grokbotWebhookKey" type="password" placeholder="Paste secret key from Grok Bot" /></label>
+            <input id="grokbotWebhookKey" type="password" placeholder="Paste secret key from your agent" /></label>
         </div>
         <div class="row">
           <button class="primary" id="save-webhook">Save</button>
