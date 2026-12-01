@@ -1,12 +1,12 @@
 # Morning Brief
 
-A Dia-style AI morning brief as a standalone desktop app for **macOS** (`Morning Brief.app`, Swift `AppKit` + `WKWebView`) and **Windows** (`windows/`, Python 3.10+ + `pywebview` / Edge WebView2), built with plain ES modules and zero Node/npm build steps.
+A calm, Dia-style daily brief desktop app for **macOS** and **Windows**. Connect your Gmail, Google Calendar, Tasks, Drive, and optionally Canvas or read-only Outlook, bring your own AI API key, and get one clean page every morning.
 
 ## Install & Run
 
 ### macOS
 
-Requires macOS 13+ with Xcode Command Line Tools (`xcode-select --install`).
+You'll need macOS 13+ with Xcode Command Line Tools (`xcode-select --install`).
 
 ```sh
 git clone https://github.com/vickensemerdjian/daily-brief.git
@@ -14,11 +14,11 @@ cd daily-brief
 ./macos/build.sh --install
 ```
 
-This builds, signs, and installs `/Applications/Morning Brief.app`. To run the smoke test suite: `./macos/build.sh --test`.
+This builds and installs `Morning Brief.app` into `/Applications`.
 
 ### Windows
 
-Requires Windows 10/11 (built-in Microsoft Edge WebView2 runtime) and **Python 3.10+**.
+You'll need Windows 10 or 11 and **Python 3.10+**.
 
 ```bat
 git clone https://github.com/vickensemerdjian/daily-brief.git
@@ -26,63 +26,32 @@ cd daily-brief
 windows\run.bat
 ```
 
-`windows\run.bat` (or `powershell -ExecutionPolicy Bypass -File windows\run.ps1`) creates `windows\.venv`, installs `pywebview`, and launches Morning Brief.
+This sets up a local virtual environment, installs `pywebview`, and opens the app.
 
-- **Smoke test:** `python windows/morning_brief.py --smoke-test` (or `windows\run.bat -SmokeTest`)
-- **Optional `.exe` bundle:** `powershell -ExecutionPolicy Bypass -File windows\build-exe.ps1` builds `windows\dist\MorningBrief\MorningBrief.exe` via PyInstaller.
+## First-Time Setup
 
-### First-Time Setup (Google Cloud & AI Key)
+Open **Settings** (the gear icon in the top-right corner) and fill in two things:
 
-1. **Google Cloud OAuth client:**
-   - Create a project at [console.cloud.google.com](https://console.cloud.google.com) and enable **Gmail API**, **Google Calendar API**, **Google Tasks API**, **Google Drive API**, and **People API**.
-   - Configure **OAuth consent screen** as **External / Testing**, add your Gmail address(es) under **Test users**, and add scopes: `gmail.modify`, `calendar.events`, `calendar.calendarlist.readonly`, `tasks`, `drive.readonly`, `contacts.readonly`, `openid`, `email`, `profile`.
-   - Create **Credentials → OAuth client ID → Desktop app**, then paste the **Client ID** and **Client secret** into **Settings → OAuth Client Credentials** inside Morning Brief.
-   - *(Note: Google apps in Testing mode require a one-click reconnect every 7 days.)*
-2. **AI API key:** open **Settings → AI Provider** and add a key for **Google Gemini** ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)), **OpenAI** ([platform.openai.com/api-keys](https://platform.openai.com/api-keys)), or **Anthropic Claude** ([console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys)).
-3. **Canvas LMS (optional):** open **Settings → Canvas LMS**, enter your school's Canvas URL, and click **Sign in to Canvas** (or paste an access token).
+1. **Google OAuth client** *(to connect Gmail, Calendar, Tasks, and Drive)*
+   - Create a project in [Google Cloud Console](https://console.cloud.google.com) and enable the **Gmail**, **Google Calendar**, **Google Tasks**, **Google Drive**, and **People** APIs.
+   - Under **OAuth consent screen**, set it to **External** (Testing), add your own email(s) under **Test users**, and add scopes for `gmail.modify`, `calendar.events`, `calendar.calendarlist.readonly`, `tasks`, `drive.readonly`, `contacts.readonly`, `openid`, `email`, and `profile`.
+   - Under **Credentials**, create an **OAuth client ID → Desktop app**, then paste the **Client ID** and **Client secret** into **Settings → OAuth Client Credentials**.
+   - *(Google apps in Testing mode ask you to reconnect every 7 days — the app will prompt you when it's due.)*
 
-## Features
+2. **AI API key** *(bring your own)*
+   - Pick **Google Gemini**, **OpenAI**, or **Anthropic** under **Settings → AI Provider** and paste your key from [Google AI Studio](https://aistudio.google.com/apikey), [OpenAI](https://platform.openai.com/api-keys), or [Anthropic](https://console.anthropic.com/settings/keys).
 
-- **Multi-account Gmail & read-only Outlook mail** with local IndexedDB caching and Gmail delta (`historyId`) sync.
-- **Per-account calendar picker** in Settings to choose which Google calendars appear in your daily timeline.
-- **Multi-provider AI triage & synthesis** supporting Google Gemini, OpenAI, and Anthropic (Claude) with structured output, content-hash caching, and rate-limit backoff.
-- **Daily scheduling & catch-up** at `06:00` (configurable) with wake/startup catch-up, morning opening chime, and sunrise/sunset light & dark themes.
-- **Meeting prep, slipped-through-the-cracks & tasks** linking related email threads, Drive docs, Google Tasks, and a pinned Google Drive to-do list.
-- **Optional integrations** for Canvas LMS coursework & grade weights, Det 105 / military suspense calendar tracking, daily brief email digest, and HTTPS webhook actions.
+3. **Canvas LMS (optional)**
+   - Enter your school's Canvas URL in **Settings → Canvas LMS** and click **Sign in to Canvas** (or paste an access token).
 
-## Secrets & Privacy
+## What It Does
 
-All secrets and user credentials (OAuth client IDs/secrets, tokens, AI API keys, Canvas tokens/cookies, webhook keys) are entered in **Settings** and stored strictly outside this repository:
+- **One morning page:** pulls unread/actionable emails, today's schedule, overdue or due-today tasks, and upcoming Canvas coursework into one editorial brief.
+- **Multiple accounts & calendar filtering:** connect multiple personal Gmail accounts (plus optional read-only Outlook) and toggle individual calendars on or off per account.
+- **Meeting prep & loose ends:** surfaces relevant email threads and Drive docs next to your meetings, plus threads waiting on a reply.
+- **Your choice of AI:** works with Gemini, GPT/o-series, or Claude using your own key.
+- **Runs on your schedule:** generates a fresh brief automatically at `06:00` (or whenever you set it), catches up when your computer wakes up, and adapts light/dark themes to sunrise and sunset.
 
-- **macOS:** `~/Library/Application Support/Morning Brief/storage.json` (`0600` permissions)
-- **Windows:** `%LOCALAPPDATA%\Morning Brief\storage.json`
+---
 
-No API keys, tokens, or personal emails are hard-coded in source or tracked in git.
-
-## Repository Layout
-
-```text
-icons/icon.svg                App icon source
-src/
-  background.js               App background router, alarms, and sync orchestrator
-  ai/                         Multi-provider AI client (Gemini, OpenAI, Anthropic), triage, meeting prep, synthesis
-  auth/                       PKCE, Google/Microsoft OAuth, token store
-  providers/                  Google, Microsoft (read-only mail), and Canvas adapters
-  lib/                        Shared utilities, settings schema, messaging, brief email/webhook helper
-  model/                      IndexedDB cache schema & helpers
-  options/                    Settings window UI (Accounts, OAuth, Canvas, AI Provider, Schedule, Calendars)
-  newtab/                     Daily Brief window UI
-  debug/                      Local Data Inspector UI
-macos/
-  Info.plist                  macOS bundle metadata
-  build.sh                    Builds, signs, tests, and installs Morning Brief.app
-  Sources/                    Swift AppKit + WKWebView shell, OAuth loopback, storage, smoke tests
-  tools/                      Asset utilities (icon & image optimization)
-  web/                        browser.* runtime shim and fetch bridge for WKWebView
-windows/
-  morning_brief.py            Python + pywebview (Edge WebView2) desktop entrypoint
-  requirements.txt            Python dependencies (pywebview)
-  run.ps1 / run.bat           One-click venv setup and Windows launcher
-  build-exe.ps1               Optional PyInstaller standalone .exe packager
-  mb/                         HTTP/RPC bridge, storage, alarms, OAuth, fetch, sound, shim.js, smoke tests
-```
+For storage paths, repo layout, and test/build details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
