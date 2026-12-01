@@ -969,7 +969,7 @@ async function render(prefetchedBrief = null) {
     .toUpperCase()} ${viewDate.getFullYear()}`;
 
   document.title = `The ${weekday} Brief`;
-  $("crumb-title").textContent = `The ${weekday} Brief - ${monthDay}`;
+  if ($("crumb-title")) $("crumb-title").textContent = `The ${weekday} Brief - ${monthDay}`;
   $("hero-title").textContent = `${weekday} Brief`;
   $("rail-date").textContent = railDate;
 

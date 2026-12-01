@@ -210,16 +210,11 @@ body.brief-switched .foot {
 /* Top chrome */
 .topbar {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 12px;
   font-size: 13px;
   margin-bottom: 18px;
-}
-.crumb {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .top-actions {
   display: flex;

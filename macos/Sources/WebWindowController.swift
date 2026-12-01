@@ -107,7 +107,27 @@ final class WebWindowController: NSWindowController, NSWindowDelegate, WKNavigat
             win.titleVisibility = .hidden
         }
         win.isReleasedWhenClosed = false
-        win.contentView = wv
+        if seamlessChrome {
+            let container = NSView(frame: NSRect(origin: .zero, size: role.defaultSize))
+            wv.translatesAutoresizingMaskIntoConstraints = false
+            let dragStrip = TitlebarDragView()
+            dragStrip.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(wv)
+            container.addSubview(dragStrip)
+            NSLayoutConstraint.activate([
+                wv.topAnchor.constraint(equalTo: container.topAnchor),
+                wv.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                wv.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                wv.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                dragStrip.topAnchor.constraint(equalTo: container.topAnchor),
+                dragStrip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                dragStrip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                dragStrip.heightAnchor.constraint(equalToConstant: 36),
+            ])
+            win.contentView = container
+        } else {
+            win.contentView = wv
+        }
         win.center()
         win.setFrameAutosaveName(role.autosaveName)
         if role == .brief {
@@ -120,6 +140,24 @@ final class WebWindowController: NSWindowController, NSWindowDelegate, WKNavigat
         wv.uiDelegate = self
 
         applyTheme(runtimeConfig.initialTheme)
+    }
+
+    private final class TitlebarDragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            let local = convert(point, from: superview)
+            return bounds.contains(local) ? self : nil
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                window?.performZoom(nil)
+            } else {
+                window?.performDrag(with: event)
+            }
+        }
     }
 
     @available(*, unavailable)
