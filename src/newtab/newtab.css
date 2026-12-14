@@ -205,6 +205,7 @@ body.brief-switched .foot {
   .brief-anim-target { transition: none; }
   .brief-exit-prev, .brief-exit-next, .brief-fade-exit { opacity: 1 !important; transform: none !important; }
   .brief-enter-prev, .brief-enter-next, .brief-fade-enter { animation: none !important; }
+  .bg-refresh-dot { animation: none; opacity: 0.6; }
 }
 
 /* Top chrome */
@@ -909,4 +910,27 @@ li.checked .item-sub { opacity: 0.55; }
   border-color: transparent;
   background: var(--spot);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.bg-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.72;
+  margin-right: 4px;
+  user-select: none;
+}
+.bg-refresh[hidden] { display: none; }
+.bg-refresh-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--muted);
+  animation: bgRefreshPulse 2s ease-in-out infinite;
+}
+@keyframes bgRefreshPulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
 }

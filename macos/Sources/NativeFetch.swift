@@ -8,8 +8,8 @@ enum NativeFetch {
         cfg.httpShouldSetCookies = false
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         cfg.waitsForConnectivity = true
-        cfg.timeoutIntervalForRequest = 30
-        cfg.timeoutIntervalForResource = 90
+        cfg.timeoutIntervalForRequest = 90
+        cfg.timeoutIntervalForResource = 180
         return URLSession(configuration: cfg)
     }()
 
@@ -29,6 +29,9 @@ enum NativeFetch {
 
         var request = URLRequest(url: url)
         request.httpMethod = method
+        if let timeoutMs = payload["timeoutMs"] as? Double, timeoutMs > 0 {
+            request.timeoutInterval = max(5, min(180, timeoutMs / 1000.0))
+        }
         for (k, v) in headers {
             request.setValue(v, forHTTPHeaderField: k)
         }

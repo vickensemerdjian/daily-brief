@@ -1,7 +1,12 @@
 import { call } from "../lib/messaging.js";
 import { resolveTheme, watchSystemTheme } from "../lib/sun.js";
+import { isTransientAiError } from "../lib/util.js";
 
 const $ = (id) => document.getElementById(id);
+const setBgRefreshing = (active) => {
+  const el = $("bg-refresh");
+  if (el) el.hidden = !active;
+};
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DAY = 86400000;
@@ -1028,6 +1033,11 @@ async function render(prefetchedBrief = null) {
     .join(" · ");
 
   const brief = prefetchedBrief || (await call("brief:get", selectedDateKey ? { dateKey: selectedDateKey } : {}));
+  if (brief) {
+    setBgRefreshing(Boolean(brief.refreshing));
+  } else {
+    call("brief:state").then((s) => setBgRefreshing(Boolean(s?.refreshing))).catch(() => {});
+  }
   const viewDate = brief?.dateKey ? new Date(`${brief.dateKey}T12:00:00`) : new Date();
   applyArtwork(viewDate, { animate: document.body.classList.contains("brief-switched") });
   const weekday = viewDate.toLocaleDateString("en-US", { weekday: "long" });
@@ -1109,7 +1119,7 @@ async function render(prefetchedBrief = null) {
 
   const warn = $("ai-warn");
   const warnParts = [];
-  if (brief.aiError) warnParts.push(`AI note: ${brief.aiError} (showing fallback triage)`);
+  if (brief.aiError && !isTransientAiError(brief.aiError)) warnParts.push(`AI note: ${brief.aiError} (showing fallback triage)`);
   if (brief.grokBot?.lastError && brief.grokBot?.lastSentDate !== brief.dateKey) {
     warnParts.push(`Brief email failed: ${brief.grokBot.lastError}`);
   }
@@ -1145,9 +1155,13 @@ async function triggerRebuild() {
     await call("brief:rebuild");
     await render();
   } catch (e) {
-    $("ai-warn").hidden = false;
-    $("ai-warn").textContent = `Rebuild failed: ${e.message}`;
-    $("shape").textContent = "Could not build brief.";
+    if (isTransientAiError(e)) {
+      await render().catch(() => {});
+    } else {
+      $("ai-warn").hidden = false;
+      $("ai-warn").textContent = `Rebuild failed: ${e.message}`;
+      $("shape").textContent = "Could not build brief.";
+    }
   } finally {
     for (const b of btns) b.disabled = false;
   }
@@ -1295,6 +1309,10 @@ window.addEventListener("morningbrief:refresh", () => {
   document.documentElement.classList.remove("intro-pending");
   document.body.classList.add("brief-switched");
   render().catch(() => {});
+});
+
+window.addEventListener("morningbrief:state", (e) => {
+  setBgRefreshing(Boolean(e.detail?.refreshing));
 });
 
 render();

@@ -2,6 +2,7 @@
 // with unified JSON-schema structured output and rate-limit retry backoff.
 
 import { getSettings } from "../lib/settings.js";
+import { isTransientAiError } from "../lib/util.js";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const OPENAI_BASE = "https://api.openai.com/v1";
@@ -177,19 +178,31 @@ async function generateGoogle({ key, modelId, prompt, contents, system, schema, 
   if (schema) {
     body.generationConfig.responseMimeType = "application/json";
     body.generationConfig.responseSchema = schema;
+    if (/^gemini-2\.5-flash(?:-|$)/i.test(modelId)) {
+      body.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
   }
   if (tools) body.tools = tools;
 
-  const data = await fetchJson(
-    `${GEMINI_BASE}/models/${modelId}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    },
-    "Gemini"
-  );
+  const url = `${GEMINI_BASE}/models/${modelId}:generateContent`;
+  const reqInit = () => ({
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  let data;
+  try {
+    data = await fetchJson(url, reqInit(), "Gemini");
+  } catch (err) {
+    if (err.status === 400 && /thinking/i.test(err.message) && body.generationConfig.thinkingConfig) {
+      delete body.generationConfig.thinkingConfig;
+      data = await fetchJson(url, reqInit(), "Gemini");
+    } else {
+      throw err;
+    }
+  }
   const parts = data.candidates?.[0]?.content?.parts || [];
   if (tools) return { parts, raw: data };
   const text = parts.map((p) => p.text || "").join("");
@@ -292,7 +305,7 @@ export async function generate({
   temperature = 0.4,
   tools,
   retries = 3,
-  timeoutMs = 60_000,
+  timeoutMs = 90_000,
 }) {
   const settings = await getSettings();
   const providerId = resolveProvider(provider || settings.aiProvider);
@@ -324,7 +337,13 @@ async function withRetry(fn, attempts = 3) {
       // Fail fast if a rate limit specifies >20s cooldown so builds stay responsive.
       const tooLong = err.retryAfterMs && err.retryAfterMs > 20_000;
       const retryable =
-        !tooLong && (err.status === 429 || err.status === 500 || err.status === 502 || err.status === 503 || err.status === 529);
+        !tooLong &&
+        (err.status === 429 ||
+          err.status === 500 ||
+          err.status === 502 ||
+          err.status === 503 ||
+          err.status === 529 ||
+          isTransientAiError(err));
       if (!retryable || i >= attempts - 1) throw err;
       await new Promise((r) => setTimeout(r, err.retryAfterMs || delay));
       delay *= 2;

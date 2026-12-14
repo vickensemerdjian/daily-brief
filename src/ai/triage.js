@@ -6,7 +6,7 @@ import * as db from "../model/db.js";
 import { hashString, isAutomatedBriefThread } from "../lib/util.js";
 
 const MAX_THREADS = 60;
-const BATCH_SIZE = 60;
+const BATCH_SIZE = 20;
 
 const TRIAGE_SCHEMA = {
   type: "OBJECT",

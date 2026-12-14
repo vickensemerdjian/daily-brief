@@ -279,3 +279,16 @@ export function isCalendarVisible(calOrEvent, visibilityMap = {}, defaultVisible
   }
   return Boolean(defaultVisible);
 }
+
+const TRANSIENT_AI_ERROR_RE =
+  /timed?\s*out|timeout|aborted|network connection was lost|not connected to the internet|internet connection appears to be offline|failed to fetch|load failed|connection reset|econnreset|etimedout|socket hang up/i;
+
+/** True when an AI request failed due to a timeout or transient network interruption. */
+export function isTransientAiError(errOrMsg) {
+  if (!errOrMsg) return false;
+  if (typeof errOrMsg === "object" && (errOrMsg.name === "TimeoutError" || errOrMsg.name === "AbortError")) {
+    return true;
+  }
+  const msg = typeof errOrMsg === "string" ? errOrMsg : String(errOrMsg.message || "");
+  return TRANSIENT_AI_ERROR_RE.test(msg);
+}

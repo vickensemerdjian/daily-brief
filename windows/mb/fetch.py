@@ -214,10 +214,15 @@ def perform_fetch(req_json: str, cookie_store: CookieStore) -> str:
     if not any(k.lower() == "user-agent" for k in headers):
         headers["User-Agent"] = "MorningBrief/0.1"
 
+    timeout_s = 90.0
+    raw_timeout_ms = payload.get("timeoutMs")
+    if isinstance(raw_timeout_ms, (int, float)) and raw_timeout_ms > 0:
+        timeout_s = max(5.0, min(180.0, float(raw_timeout_ms) / 1000.0))
+
     req = urllib.request.Request(url=url, data=body, headers=headers, method=method)
 
     try:
-        with urllib.request.urlopen(req, timeout=45) as resp:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             status = int(resp.status)
             reason = str(resp.reason or "")
             final_url = str(resp.geturl() or url)

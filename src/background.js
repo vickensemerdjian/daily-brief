@@ -13,7 +13,7 @@ import { listAccountCalendars } from "./providers/google/calendar.js";
 import { archiveThread, markThreadRead, completeTask, rsvpEvent } from "./providers/google/actions.js";
 import { testCanvas } from "./providers/canvas/canvas.js";
 import { sendBriefToGrokBot } from "./lib/grokbot.js";
-import { isAutomatedBriefThread, isCalendarVisible, keepAlive, sanitizeBrief } from "./lib/util.js";
+import { isAutomatedBriefThread, isCalendarVisible, isTransientAiError, keepAlive, sanitizeBrief } from "./lib/util.js";
 import * as db from "./model/db.js";
 
 // ---------- lifecycle ----------
@@ -22,8 +22,9 @@ async function init({ fromStartup = false } = {}) {
   const { briefTime, autoBuildEnabled, openOnStartup } = await getSettings();
   await scheduleDaily(briefTime);
   await refreshBadge();
-  if (autoBuildEnabled !== false && (await isBriefDue(briefTime))) await buildBrief("startup");
-  else {
+  if (autoBuildEnabled !== false && ((await isBriefDue(briefTime)) || (await todayBriefNeedsRetry()))) {
+    await buildBrief("startup");
+  } else {
     await sync();
     await retryPendingGrokBotEmail().catch(() => {});
   }
@@ -44,8 +45,9 @@ browser.alarms.onAlarm.addListener(async (alarm) => {
     if (autoBuildEnabled !== false) await buildBrief("schedule");
     await scheduleDaily(briefTime); // re-arm for tomorrow
   } else if (alarm.name === ALARMS.SYNC_ALARM) {
-    if (autoBuildEnabled !== false && (await isBriefDue(briefTime))) await buildBrief("catch-up");
-    else {
+    if (autoBuildEnabled !== false && ((await isBriefDue(briefTime)) || (await todayBriefNeedsRetry()))) {
+      await buildBrief("catch-up");
+    } else {
       await sync();
       await retryPendingGrokBotEmail().catch(() => {});
     }
@@ -69,6 +71,52 @@ async function sync(opts) {
 // ---------- brief ----------
 
 let briefInflight = null;
+let briefRetryTimer = null;
+let briefRetryCount = 0;
+let briefRetryDateKey = null;
+let briefLastRetryAt = 0;
+const BRIEF_RETRY_DELAYS = [6_000, 18_000, 45_000];
+const BRIEF_RETRY_COOLDOWN_MS = 5 * 60 * 1000;
+
+function isBriefRefreshing() {
+  return Boolean(briefInflight || briefRetryTimer);
+}
+
+function emitBriefState() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("morningbrief:state", { detail: { refreshing: isBriefRefreshing() } }));
+  }
+}
+
+function clearBriefRetry() {
+  if (briefRetryTimer) {
+    clearTimeout(briefRetryTimer);
+    briefRetryTimer = null;
+  }
+}
+
+function scheduleBackgroundRetry(dateKey) {
+  if (briefRetryDateKey !== dateKey) {
+    briefRetryDateKey = dateKey;
+    briefRetryCount = 0;
+  }
+  if (briefRetryTimer || briefRetryCount >= BRIEF_RETRY_DELAYS.length) return false;
+  const delay = BRIEF_RETRY_DELAYS[briefRetryCount++];
+  briefLastRetryAt = Date.now();
+  briefRetryTimer = setTimeout(() => {
+    briefRetryTimer = null;
+    buildBrief("retry").catch(() => {});
+  }, delay);
+  emitBriefState();
+  return true;
+}
+
+async function todayBriefNeedsRetry() {
+  const today = todayKey();
+  const { brief: storedBrief } = await browser.storage.local.get("brief");
+  const b = storedBrief?.dateKey === today ? storedBrief : await db.getBrief(today).catch(() => null);
+  return Boolean(b && b.dateKey === today && isTransientAiError(b.aiError));
+}
 
 async function maybeSendGrokBot(brief, accounts, { force = false } = {}) {
   if (!brief?.dateKey || brief.status === "stub" || brief.status === "empty") return { skipped: "no_brief" };
@@ -134,15 +182,31 @@ async function purgePollutedThreadArtifacts(removedThreadIds = []) {
 
 async function buildBrief(trigger) {
   if (briefInflight) return briefInflight;
+  if (trigger === "manual" || trigger === "schedule") {
+    clearBriefRetry();
+    briefRetryCount = 0;
+  }
   const release = keepAlive();
+  let retryDateKey = null;
   briefInflight = (async () => {
     await sync().catch(() => {}); // build from whatever we have even if sync fails
     const accounts = await listAccounts();
     const { brief } = sanitizeBrief(await synthesizeBrief({ trigger, accounts }));
+    const timedOut = isTransientAiError(brief.aiError);
+    const existing = await db.getBrief(brief.dateKey).catch(() => null);
+    if (timedOut && trigger !== "manual" && existing && !existing.aiError) {
+      return existing;
+    }
     await db.saveBrief(brief);
     await browser.storage.local.set({ brief });
-    await markBriefBuilt();
-    await maybeSendGrokBot(brief, accounts, { force: trigger === "schedule" });
+    if (!timedOut) {
+      clearBriefRetry();
+      briefRetryCount = 0;
+      await markBriefBuilt();
+      await maybeSendGrokBot(brief, accounts, { force: trigger === "schedule" });
+    } else {
+      retryDateKey = brief.dateKey;
+    }
     await refreshBadge();
     if (trigger !== "manual" && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("morningbrief:refresh"));
@@ -151,7 +215,10 @@ async function buildBrief(trigger) {
   })().finally(() => {
     release();
     briefInflight = null;
+    if (retryDateKey) scheduleBackgroundRetry(retryDateKey);
+    emitBriefState();
   });
+  emitBriefState();
   return briefInflight;
 }
 
@@ -427,6 +494,7 @@ const handlers = {
       token: token ?? s.canvasToken,
     });
   },
+  "brief:state": () => ({ refreshing: isBriefRefreshing() }),
   "brief:get": async ({ dateKey } = {}) => {
     const {
       brief: latestStored,
@@ -458,7 +526,7 @@ const handlers = {
     let brief = dateKey
       ? await db.getBrief(dateKey)
       : (dates[0] ? await db.getBrief(dates[0]) : null) || (latestStored?.dateKey >= db.briefCutoffKey() ? latestStored : null);
-    if (!brief) return dateKey ? { dateKey, status: "empty", dates } : null;
+    if (!brief) return dateKey ? { dateKey, status: "empty", dates, refreshing: isBriefRefreshing() } : null;
     const { brief: cleanBrief, changed, removedThreadIds } = sanitizeBrief(brief);
     if (changed) {
       brief = cleanBrief;
@@ -468,9 +536,24 @@ const handlers = {
       }
       await purgePollutedThreadArtifacts(removedThreadIds);
     }
+    const today = todayKey();
+    if ((!dateKey || dateKey === today) && brief.dateKey === today && isTransientAiError(brief.aiError)) {
+      if (!briefInflight && !briefRetryTimer) {
+        if (briefRetryDateKey !== brief.dateKey || Date.now() - briefLastRetryAt > BRIEF_RETRY_COOLDOWN_MS) {
+          briefRetryCount = 0;
+        }
+        if (briefRetryCount < BRIEF_RETRY_DELAYS.length) {
+          briefRetryCount++;
+          briefRetryDateKey = brief.dateKey;
+          briefLastRetryAt = Date.now();
+          buildBrief("retry").catch(() => {});
+        }
+      }
+    }
     return {
       ...brief,
       dates,
+      refreshing: isBriefRefreshing(),
       checked: checkedPriorities?.[brief.dateKey] || {},
       archived: archived || {},
       grokBot: {
