@@ -294,7 +294,7 @@ function observeReveals() {
   }
 }
 
-function renderBriefSections(brief) {
+function renderBriefSections(brief, { reveal = true } = {}) {
   renderSpotlight(brief);
   renderPriorities(brief);
   renderSuspenses(brief);
@@ -304,7 +304,59 @@ function renderBriefSections(brief) {
   renderSlipped(brief);
   renderTasks(brief);
   renderArchive(brief);
-  observeReveals();
+  if (reveal) observeReveals();
+}
+
+function itemFlipKey(ul, li) {
+  const cb = li.querySelector(":scope > .archive-check");
+  if (cb?.dataset?.archId) return `${ul.id}::${cb.dataset.archId}`;
+  const title = li.querySelector(":scope > .item-body > .item-title")?.textContent?.trim();
+  return title ? `${ul.id}::title::${title}` : "";
+}
+
+function snapshotListPositions() {
+  const positions = new Map();
+  const counts = new Map();
+  for (const li of document.querySelectorAll("ul.items[id] > li")) {
+    const ul = li.parentElement;
+    if (!ul || ul.closest("[hidden]")) continue;
+    const key = itemFlipKey(ul, li);
+    if (!key) continue;
+    const seen = (counts.get(key) || 0) + 1;
+    counts.set(key, seen);
+    if (seen === 1) {
+      positions.set(key, li.getBoundingClientRect().top);
+    } else {
+      positions.delete(key);
+    }
+  }
+  return positions;
+}
+
+function updateBriefSectionsInPlace(brief) {
+  document.body.classList.add("brief-switched");
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const before = reducedMotion ? null : snapshotListPositions();
+
+  renderBriefSections(brief, { reveal: false });
+
+  if (!before || !before.size) return;
+  const seenAfter = new Set();
+  for (const li of document.querySelectorAll("ul.items[id] > li")) {
+    const ul = li.parentElement;
+    if (!ul || ul.closest("[hidden]")) continue;
+    const key = itemFlipKey(ul, li);
+    if (!key || seenAfter.has(key)) continue;
+    seenAfter.add(key);
+    const prevTop = before.get(key);
+    if (prevTop === undefined) continue;
+    const deltaY = prevTop - li.getBoundingClientRect().top;
+    if (Math.abs(deltaY) <= 1) continue;
+    li.animate(
+      [{ transform: `translateY(${deltaY}px)` }, { transform: "translateY(0)" }],
+      { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+  }
 }
 
 function formatSuspenseDate(dueDate, dueTime, allDay) {
@@ -1076,7 +1128,7 @@ async function render(prefetchedBrief = null) {
   setSummary("slipped-summary", s.slipped);
 
   currentBrief = brief;
-  renderBriefSections(brief);
+  renderBriefSections(brief, { reveal: !document.body.classList.contains("brief-switched") });
 
   const st = brief.triageStats;
   const statsText = st ? ` · ${st.cached} cached, ${st.aiCalls} AI call${st.aiCalls === 1 ? "" : "s"}` : "";
@@ -1119,7 +1171,7 @@ document.addEventListener("change", async (e) => {
     accountId: cb.dataset.archAcct,
   };
   currentBrief.archived = await call("brief:archiveItem", { item, archived: cb.checked });
-  renderBriefSections(currentBrief);
+  updateBriefSectionsInPlace(currentBrief);
 });
 
 $("hero-art").onclick = () => {
@@ -1143,7 +1195,7 @@ document.addEventListener("click", async (e) => {
       currentBrief.inbox.needsReply = (currentBrief.inbox.needsReply || []).map(updateThread);
       currentBrief.inbox.fyi = (currentBrief.inbox.fyi || []).map(updateThread);
     }
-    renderBriefSections(currentBrief);
+    updateBriefSectionsInPlace(currentBrief);
     return;
   }
 
@@ -1153,7 +1205,7 @@ document.addEventListener("click", async (e) => {
     if (!(await confirmAction("Complete Google Task?", `Mark "${title}" as completed in Google Tasks?`))) return;
     await call("action:completeTask", { accountId: acct, listId: list, taskId: task });
     currentBrief.tasks = (currentBrief.tasks || []).filter((t) => t.id !== fullid);
-    renderBriefSections(currentBrief);
+    updateBriefSectionsInPlace(currentBrief);
     return;
   }
 
@@ -1166,7 +1218,7 @@ document.addEventListener("click", async (e) => {
     currentBrief.timeline = (currentBrief.timeline || []).map((x) =>
       x.accountId === acct && x.calendarId === cal && x.eventId === ev ? { ...x, myResponse: rsvp } : x
     );
-    renderBriefSections(currentBrief);
+    updateBriefSectionsInPlace(currentBrief);
     return;
   }
 
@@ -1188,7 +1240,7 @@ document.addEventListener("click", async (e) => {
       if (event && event.endMs > dayStart.getTime() && event.startMs < dayEnd) {
         currentBrief.timeline = [...(currentBrief.timeline || []), event].sort((a, b) => a.startMs - b.startMs);
       }
-      renderBriefSections(currentBrief);
+      updateBriefSectionsInPlace(currentBrief);
     } finally {
       suspBtn.disabled = false;
     }
@@ -1211,7 +1263,7 @@ document.addEventListener("click", async (e) => {
       if (todayEvents.length) {
         currentBrief.timeline = [...(currentBrief.timeline || []), ...todayEvents].sort((a, b) => a.startMs - b.startMs);
       }
-      renderBriefSections(currentBrief);
+      updateBriefSectionsInPlace(currentBrief);
     } finally {
       addAllBtn.disabled = false;
     }
