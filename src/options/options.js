@@ -303,6 +303,7 @@ $("save-canvas").onclick = async () => {
     const origin = rawUrl ? canvasOrigin(rawUrl) : "";
     if (origin) $("canvasBaseUrl").value = origin;
     await call("settings:save", { patch: { canvasBaseUrl: origin, canvasToken: token } });
+    if (origin) call("sync:run", { accountId: "canvas" }).catch(() => {});
     status($("canvas-status"), origin ? (token ? "Saved (token)" : "Saved (Canvas session)") : "Cleared", "ok");
   } catch (e) {
     status($("canvas-status"), e.message, "err");
@@ -316,6 +317,7 @@ $("test-canvas").onclick = async () => {
     const token = $("canvasToken").value.trim();
     if (!origin) throw new Error("Enter your Canvas URL first");
     const res = await call("canvas:test", { baseUrl: origin, token });
+    call("sync:run", { accountId: "canvas" }).catch(() => {});
     status($("canvas-status"), `Connected as ${res.userName} · ${res.courseCount} active courses`, "ok");
   } catch (e) {
     status($("canvas-status"), e.message, "err");
@@ -330,7 +332,8 @@ if ($("signin-canvas")) {
       $("canvasBaseUrl").value = origin;
       status($("canvas-status"), "Opening Canvas sign-in window…");
       await browser.identity.openCanvasLogin(origin);
-      status($("canvas-status"), "Canvas sign-in window closed — click Test to verify");
+      call("sync:run", { accountId: "canvas" }).catch(() => {});
+      status($("canvas-status"), "Canvas sign-in window closed — syncing grades (click Test to verify)");
     } catch (e) {
       status($("canvas-status"), e.message, "err");
     }

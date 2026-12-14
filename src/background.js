@@ -6,6 +6,7 @@ import { connectGoogleAccount, googleFetch, redirectUris } from "./auth/google-a
 import { connectMicrosoftAccount, graphFetch, microsoftRedirectUri } from "./auth/microsoft-auth.js";
 import { listModels, generate } from "./ai/llm.js";
 import { buildDayTimeline, synthesizeBrief } from "./ai/synthesize.js";
+import { fallbackCanvasFocus, prepareCanvasContext } from "./ai/canvas-focus.js";
 import { addSuspenseToCalendar, autoAddSuspensesToCalendar } from "./ai/suspenses.js";
 import { scheduleDaily, isBriefDue, markBriefBuilt, todayKey, ALARMS } from "./background/scheduler.js";
 import { syncAll, syncCalendarsOnly, syncStatus } from "./sync/sync.js";
@@ -60,9 +61,64 @@ browser.action.onClicked.addListener(() => {
 
 // ---------- sync ----------
 
+async function syncBriefCanvasCourses() {
+  const today = todayKey();
+  const { brief: storedBrief } = await browser.storage.local.get("brief");
+  const dbBrief = await db.getBrief(today).catch(() => null);
+  const targetBrief = dbBrief || (storedBrief?.dateKey === today ? storedBrief : null);
+  if (!targetBrief || targetBrief.status === "stub" || targetBrief.status === "empty") return false;
+
+  const canvasRecords = await db.getAll("canvas");
+  const freshCourses = canvasRecords.filter((r) => r.kind === "course");
+  if (!freshCourses.length) return false;
+
+  let nextCanvas;
+  if (targetBrief.canvas) {
+    const prevById = new Map((targetBrief.canvas.courses || []).map((c) => [String(c.courseId), c]));
+    const updatedCourses = freshCourses.map((c) => {
+      const prev = prevById.get(String(c.courseId));
+      return {
+        courseId: c.courseId,
+        courseCode: c.courseCode,
+        courseName: c.courseName,
+        currentScore: c.currentScore,
+        currentGrade: c.currentGrade,
+        applyWeights: c.applyWeights,
+        groups: (c.groups || []).filter((g) => g.weightPct > 0 || g.assignmentCount > 0),
+        syllabusDigest: prev?.syllabusDigest || "",
+        htmlUrl: c.htmlUrl,
+      };
+    });
+    const gradeKey = (list) =>
+      JSON.stringify(
+        (list || []).map((c) => [c.courseId, c.courseCode, c.courseName, c.currentScore, c.currentGrade, c.htmlUrl])
+      );
+    if (gradeKey(targetBrief.canvas.courses) === gradeKey(updatedCourses)) return false;
+    nextCanvas = { ...targetBrief.canvas, courses: updatedCourses };
+  } else {
+    const ctx = await prepareCanvasContext(canvasRecords, { skipAi: true });
+    if (!ctx) return false;
+    nextCanvas = fallbackCanvasFocus(ctx);
+  }
+
+  const updated = { ...targetBrief, canvas: nextCanvas };
+  await db.saveBrief(updated).catch(() => {});
+  if (storedBrief?.dateKey === today) {
+    await browser.storage.local.set({ brief: updated });
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("morningbrief:refresh"));
+  }
+  return true;
+}
+
 async function sync(opts) {
   try {
-    return await syncAll(opts);
+    const res = await syncAll(opts);
+    if (res?.canvas && !res.canvas.error && !briefInflight) {
+      await syncBriefCanvasCourses().catch(() => {});
+    }
+    return res;
   } finally {
     await refreshBadge();
   }
@@ -618,8 +674,8 @@ const handlers = {
     const a = await browser.alarms.get(ALARMS.ALARM);
     return a ? a.scheduledTime : null;
   },
-  "sync:run": async ({ full }) => {
-    await sync({ full: Boolean(full) });
+  "sync:run": async ({ full, accountId } = {}) => {
+    await sync({ full: Boolean(full), ...(accountId ? { accountId } : {}) });
     return syncStatus();
   },
   "sync:status": () => syncStatus(),
