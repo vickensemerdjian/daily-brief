@@ -2,6 +2,11 @@
 
 A calm, Dia-style daily brief desktop app for **macOS** and **Windows**. Connect your Gmail, Google Calendar, Tasks, Drive, and optionally Canvas or read-only Outlook, bring your own AI API key, and get one clean page every morning.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/brief-dark.png" />
+  <img src="docs/screenshots/brief-light.png" alt="Morning Brief daily editorial view showing hero artwork, top priority spotlight, coursework grades, and today's schedule" />
+</picture>
+
 ## Install & Run
 
 ### macOS
@@ -52,6 +57,16 @@ Open **Settings** (the gear icon in the top-right corner) and fill in two things
 - **Meeting prep & loose ends:** surfaces relevant email threads and Drive docs next to your meetings, plus threads waiting on a reply.
 - **Your choice of AI:** works with Gemini, GPT/o-series, or Claude using your own key.
 - **Runs on your schedule:** generates a fresh brief automatically at `06:00` (or whenever you set it), catches up when your computer wakes up, and matches your device's light and dark appearance.
+
+## Screenshots
+
+| Light mode | Dark mode |
+| --- | --- |
+| ![Morning Brief in light mode](docs/screenshots/brief-light.png) | ![Morning Brief in dark mode](docs/screenshots/brief-dark.png) |
+
+**Settings** — connect multiple accounts, filter individual calendars, and pick your AI provider:
+
+![Morning Brief settings page](docs/screenshots/settings.png)
 
 ---
 
